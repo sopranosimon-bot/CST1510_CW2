@@ -858,7 +858,7 @@ and index were clean. The user confirmed that the **browser add-edit-delete
 sequence worked for a practice record**. This is user-reported manual
 verification, not a check independently performed or observed by the assistant.
 It supersedes the earlier pending CRUD note. Dashboard browser verification
-remains pending until the user performs it.
+was subsequently confirmed by the user, as recorded in the update below.
 
 The assistant added `app_view/dashboard.py` and
 `tests/test_streamlit_dashboard.py`, added Dashboard to main.py's existing
@@ -960,14 +960,27 @@ in-memory compilation, whitespace and stored-credential-pattern checks. Existing
 backend modules, dependencies, management implementation and test files are
 unchanged. The selected change set is restricted to the five scoped files.
 
-Dashboard browser verification remains pending. The assistant verified chart
-datasets/specifications through AppTest and did not independently verify visual
-browser rendering. The user's practice-record CRUD check is recorded separately
-above. The requested local commit is `Add earthquake dashboard and charts`;
-no push is part of this task.
+Dashboard browser verification is now recorded as user-reported success in the
+update below. The assistant verified chart datasets/specifications through
+AppTest and did not independently verify visual browser rendering. The user's
+practice-record CRUD check is recorded separately above. The requested local
+commit was `Add earthquake dashboard and charts`; no push was part of that task.
 
 Final Dashboard review: `git diff --cached --check` passed for all five selected
 paths, including both new files, and `git diff --check` passed again. Staged
 contents match the reviewed working files after line-ending normalization;
 whitespace and credential-pattern scans found no issues. Private DATA files,
 backups, environment files and unrelated work are excluded from this checkpoint.
+
+## User-reported Dashboard browser verification - 6 December 2026
+
+The user confirmed that the Dashboard browser checklist worked. This is
+user-reported manual verification; the assistant did not perform or observe the
+browser check. No numerical observations were supplied or inferred. This report
+replaces the Dashboard's previously pending browser-verification status.
+
+The verified source checkpoint is
+`2ebd8268a509b93228bd5ef2ec540c842660a8ec`, whose recorded complete suite result is
+**123 passed, 0 failed, 0 errors, 0 skipped**. This update changes only this log;
+no application code or data was changed, and no test rerun was needed for this
+documentation-only update.
