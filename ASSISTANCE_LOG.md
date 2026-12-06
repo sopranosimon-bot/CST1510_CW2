@@ -627,3 +627,100 @@ issues. There are no unrelated staged files, and no private data or reset utilit
 is tracked. This checkpoint records preparation and verification only; it does
 not claim new browser checks, registration UI, CRUD UI or charts. No push is part
 of this task.
+
+## Streamlit account registration - 6 December 2026
+
+The user authorized a bounded registration interface and a local commit after
+verification, starting from checkpoint
+`0543deb2636ee6e7f7226d27f971823d81aafc1e`. The working tree and index were clean
+at the start. The assistant changed `main.py`, added
+`tests/test_streamlit_registration.py`, adjusted one button-list expectation in
+each existing Streamlit test module, and updated README and this assistance log.
+No backend, dependency, session-guard or Earthquake implementation was changed.
+
+The logged-out page now has a Create account section below the existing login
+form. Its separate form uses register_username, register_password,
+register_confirm_password and register_submit keys. Both password fields are
+masked. The displayed requirements match the existing validator: at least eight
+characters and at most 72 UTF-8 bytes. All login widget keys are unchanged.
+
+Only the registration submit button invokes `submit_registration()`. Its callback
+reads the submitted widget values and immediately clears both password fields
+before widgets are rebuilt; the form also uses clear_on_submit=True. The handler
+checks confirmation, resolves `database_path()` and requires an existing file.
+It opens a separate SQLite URI connection with mode=rw, uri=True and timeout=10,
+retaining the model's default transaction and tuple-row configuration. The
+connection is enclosed in contextlib.closing, including validation and SQL failure
+paths. It is never stored in session state or a cache.
+
+The callback delegates registration to the existing
+`app_model.users.register_user(conn, username, password)`. Validation,
+case-insensitive duplicate rejection, bcrypt hashing, ordinary-user role and
+commit/rollback behavior remain in the model. Its (ok, message) result is shown
+as success or error; success invites login and does not authenticate the user.
+Missing/unavailable database messages do not expose raw diagnostics. No schema
+initialization, migration, CSV import or account creation occurs on startup or
+ordinary reruns. Login and earthquake queries retain mode=ro connections.
+
+The assistant checked the installed Streamlit 1.68.0 form/submit signatures and
+the official [forms guide](https://docs.streamlit.io/develop/concepts/architecture/forms)
+for submission callbacks and current widget values. The callback obtains values
+from keyed widget state, rather than retaining passwords in callback arguments
+or other custom state.
+
+The 13 new unittest/AppTest methods use synthetic credentials and temporary
+databases selected through CST1510_DB_PATH; cleanup restores the environment.
+Normal registration and login use the real model implementations. Coverage:
+
+- Logged-out form order, distinct keys, masked fields and actual requirements.
+- No database access or registration from startup or an unsubmitted form.
+- Successful registration, bcrypt verification, role=user, committed persistence
+  and subsequent real login into the protected earthquake view.
+- Confirmation mismatch before database access; invalid/empty usernames and
+  passwords; exact eight-character and 72-byte boundaries; overlong Unicode.
+- Exact, case-insensitive and whitespace-normalized duplicate usernames.
+- Clearing both password fields on success and all tested rejection/failure
+  paths, with no submitted password retained after login.
+- Ordinary reruns after success do not create accounts or reopen the database.
+- Missing files/directories are not created; connection/permission failures,
+  corrupt files, missing tables and denied SQL writes yield safe errors.
+- Registration connections close on success, validation rejection, duplicates
+  and SQL failure. Test-only connections disable same-thread checking so closure
+  assertions verify a closed connection rather than a thread-access error.
+- Existing fixture account identities/hashes/roles and earthquake records are
+  preserved; rejected writes and subsequent read-only login preserve file bytes.
+
+All existing test methods and coverage were retained. The only changes to old
+tests were two exact button-list expectations: a logged-out page now correctly
+contains both Log in and Create account. No assertion was removed or weakened.
+README now describes browser registration and its limited writable connection.
+
+Actual verification with the existing virtual environment:
+
+| Command/check | Result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_registration -v | 13 passed, 0 failed, 0 errors, 0 skipped; 5.750 seconds, exit 0. |
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v | Run once after implementation: 85 passed, 0 failed, 0 errors, 0 skipped; 21.548 seconds, exit 0. Includes all 72 prior tests. |
+| New test-file review | In-memory compilation, whitespace and credential-pattern checks passed; existing test method names were retained. |
+
+Test commands ran through output-filtering subprocess wrappers that propagated
+their actual exit codes. Every real DATA file was byte-for-byte unchanged before
+and after both runs; source/test files also remained unchanged during the full
+run. No real account was created or used. No passwords or stored hashes were
+printed. AppTest emitted its existing bare-mode ScriptRunContext warnings; there
+were no test failures or uncaught application exceptions. Only documentation was
+updated after the successful full run.
+
+Browser registration is implemented and verified through AppTest, but remains
+**awaiting the user's manual browser check**. The earlier user-reported login,
+filter, selection and logout checks did not verify this new registration form.
+No interactive real-account registration was attempted by the assistant. Charts
+and record-management forms remain outside this task; no push is authorized.
+
+Final review: `git diff --check` and `git diff --cached --check` both passed,
+including the new registration test file. The six explicitly selected files
+matched their staged content after line-ending normalization; credential-pattern
+and whitespace scans found no issues. No private DATA files, backups, environment
+files or reset utility were selected. The existing configured Git identity is
+used for the requested local commit, `Add account registration to Streamlit`;
+the prior checkpoint remains its parent and unrelated work is preserved.

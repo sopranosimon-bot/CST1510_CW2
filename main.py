@@ -1,4 +1,4 @@
-"""Protected, read-only earthquake explorer; no database setup or record writes."""
+"""Account registration and a protected, read-only earthquake explorer."""
 
 import sqlite3
 from contextlib import ExitStack, closing
@@ -9,7 +9,7 @@ import streamlit as st
 from app_model.db import database_path
 from app_model.records import COLUMNS, get_earthquakes, records_table_exists
 from app_model.session import init_session, require_login
-from app_model.users import login_user
+from app_model.users import login_user, register_user
 
 
 def open_read_only_database():
@@ -49,6 +49,38 @@ def submit_login(connections):
     else:
         st.error(message)
     return conn
+
+
+def submit_registration():
+    """Handle only form submission; own a short-lived existing-file connection."""
+    username = st.session_state.get("register_username", "")
+    password = st.session_state.get("register_password", "")
+    confirmation = st.session_state.get("register_confirm_password", "")
+    # A submit callback runs before widgets are rebuilt, so clearing is supported.
+    st.session_state["register_password"] = ""
+    st.session_state["register_confirm_password"] = ""
+
+    if password != confirmation:
+        st.error("Passwords do not match. Enter the same password in both fields.")
+        return
+
+    try:
+        path = database_path().resolve()
+        if not path.is_file():
+            raise FileNotFoundError("The configured database file is missing.")
+        with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=10)) as conn:
+            ok, message = register_user(conn, username, password)
+    except FileNotFoundError:
+        st.error("The account database is missing. Complete database setup before registering.")
+        return
+    except (OSError, sqlite3.Error):
+        st.error("The account database is unavailable. Check its setup and try again.")
+        return
+
+    if ok is True:
+        st.success(message)
+    else:
+        st.error(message)
 
 
 def logout():
@@ -123,6 +155,16 @@ def main():
                     st.text_input("Username", key="login_username")
                     st.text_input("Password", type="password", key="login_password")
                     st.form_submit_button("Log in", key="login_submit")
+
+                st.subheader("Create account")
+                st.markdown("Passwords must contain at least 8 characters and at most 72 UTF-8 bytes.")
+                with st.form("registration_form", clear_on_submit=True):
+                    st.text_input("Username", key="register_username")
+                    st.text_input("Password", type="password", key="register_password")
+                    st.text_input("Confirm password", type="password", key="register_confirm_password")
+                    st.form_submit_button(
+                        "Create account", key="register_submit", on_click=submit_registration,
+                    )
 
         require_login()
         st.text(f"Welcome, {st.session_state['username']}!")

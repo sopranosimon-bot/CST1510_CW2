@@ -58,7 +58,7 @@ class StreamlitLoginChecks(unittest.TestCase):
         self.assertEqual(app.session_state["username"], "")
         self.assertEqual(len(app.success), 0)
         self.assertEqual(len(app.text), 0)
-        self.assertEqual([button.label for button in app.button], ["Log in"])
+        self.assertEqual([button.label for button in app.button], ["Log in", "Create account"])
 
     def assert_password_cleared(self, app):
         state = app.session_state.to_dict()

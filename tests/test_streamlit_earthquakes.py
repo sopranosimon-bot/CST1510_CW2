@@ -242,7 +242,7 @@ class StreamlitEarthquakeChecks(unittest.TestCase):
             self.assertFalse(missing.parent.exists())
             app.button(key="logout").click().run()
             self.assertIs(app.session_state["authenticated"], False)
-            self.assertEqual([button.label for button in app.button], ["Log in"])
+            self.assertEqual([button.label for button in app.button], ["Log in", "Create account"])
             self.assertFalse(missing.exists())
 
     def test_unreadable_database_is_not_an_empty_result(self):

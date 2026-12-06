@@ -1,6 +1,6 @@
 # CST1510 CW2 — Earthquake data and authentication
 
-This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports login, a protected earthquake table, inclusive minimum-magnitude filtering, selected-earthquake summaries and logout. Browser registration, charts and record-management forms remain to be implemented.
+This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake table, inclusive minimum-magnitude filtering, selected-earthquake summaries and logout. Charts and record-management forms remain to be implemented.
 
 ## Setup and run (Windows PowerShell)
 
@@ -15,7 +15,7 @@ For a fresh checkout, first install Python 3.12 and create `.venv` with that ins
 
 ## Explicit local database setup
 
-The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. The application requires an existing database, opens it read-only and closes connections after each run. Startup, login and reruns do not import data or create tables/accounts.
+The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login and earthquake queries use read-only connections. Only a submitted registration form opens a separate, short-lived writable connection in existing-file mode. Connections are closed on success and failure. Startup and ordinary reruns do not import data or create accounts, tables or databases.
 
 For an unprepared checkout, run the loader explicitly:
 
@@ -25,7 +25,7 @@ For an unprepared checkout, run the loader explicitly:
 
 The loader backs up source data and any existing database under the ignored `DATA/backups/` folder, validates the seven-column CSV and loads it when the records table is absent. Repeated default runs preserve existing records and edits. The optional `--replace-records` flag deliberately replaces all records with the validated CSV after backup; do not use it to launch the application.
 
-Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt hashes; existing database usernames are not replaced. Source CSV/account files remain unchanged. If no account exists, the legacy `auth.py` menu can register one locally; run `load_data.py` explicitly afterward to migrate it. There is no Streamlit registration form yet.
+Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt hashes; existing database usernames are not replaced. Source CSV/account files remain unchanged. After database setup, use **Create account** beneath the login form to register an ordinary user directly in SQLite, then log in. Confirm the password; it must contain at least eight characters and at most 72 UTF-8 bytes. Registration clears both password fields and does not automatically log you in. The legacy `auth.py` menu still writes file-based accounts, which require an explicit loader run to migrate. Browser registration awaits the user's manual check; automated AppTest verification is recorded in `ASSISTANCE_LOG.md`.
 
 ## Week 8
 
