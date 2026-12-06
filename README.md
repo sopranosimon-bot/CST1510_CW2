@@ -1,6 +1,6 @@
 # CST1510 CW2 — Earthquake data and authentication
 
-This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake table, inclusive minimum-magnitude filtering, selected-earthquake summaries and logout. Charts and record-management forms remain to be implemented.
+This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries. Charts remain to be implemented.
 
 ## Setup and run (Windows PowerShell)
 
@@ -15,7 +15,7 @@ For a fresh checkout, first install Python 3.12 and create `.venv` with that ins
 
 ## Explicit local database setup
 
-The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login and earthquake queries use read-only connections. Only a submitted registration form opens a separate, short-lived writable connection in existing-file mode. Connections are closed on success and failure. Startup and ordinary reruns do not import data or create accounts, tables or databases.
+The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login, explorer and management reads use read-only connections. Only submitted registration or management forms open separate, short-lived writable connections in existing-file mode. Connections are closed on success and failure. Startup and ordinary reruns do not import data or create accounts, tables or databases.
 
 For an unprepared checkout, run the loader explicitly:
 
@@ -25,7 +25,19 @@ For an unprepared checkout, run the loader explicitly:
 
 The loader backs up source data and any existing database under the ignored `DATA/backups/` folder, validates the seven-column CSV and loads it when the records table is absent. Repeated default runs preserve existing records and edits. The optional `--replace-records` flag deliberately replaces all records with the validated CSV after backup; do not use it to launch the application.
 
-Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt hashes; existing database usernames are not replaced. Source CSV/account files remain unchanged. After database setup, use **Create account** beneath the login form to register an ordinary user directly in SQLite, then log in. Confirm the password; it must contain at least eight characters and at most 72 UTF-8 bytes. Registration clears both password fields and does not automatically log you in. The legacy `auth.py` menu still writes file-based accounts, which require an explicit loader run to migrate. Browser registration awaits the user's manual check; automated AppTest verification is recorded in `ASSISTANCE_LOG.md`.
+Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt hashes; existing database usernames are not replaced. Source CSV/account files remain unchanged. After database setup, use **Create account** beneath the login form to register an ordinary user directly in SQLite, then log in. Confirm the password; it must contain at least eight characters and at most 72 UTF-8 bytes. Registration clears both password fields and does not automatically log you in. The legacy `auth.py` menu still writes file-based accounts, which require an explicit loader run to migrate. The user reported successful browser registration on 6 December 2026; this manual report and automated results are distinguished in `ASSISTANCE_LOG.md`.
+
+## Protected record management
+
+After login, **Explore earthquakes** is the default view. Select **Manage records** to add, edit or delete earthquakes. Logout remains available in both views, including when data loading fails. For this local coursework application, every authenticated account can manage the shared dataset. There are no record ownership or role-based restrictions.
+
+- **Add record:** enter all seven fields. Time accepts a date/time such as `2026-01-01 12:00:00` and is normalized to UTC. Place and magnitude type must contain text; magnitude/depth must be finite numbers, significance a non-negative integer and tsunami either 0 or 1. Explicit submission calls `add_record()` and displays the new database ID. An empty records table still permits adding.
+- **Edit one field:** choose an actual database ID and one permitted column outside the edit form. The current value is displayed and the replacement starts with that value. The model validates the replacement text and converts numeric fields. Submission calls `update_record()` once for that field and ID; changing the record or field discards the previous edit draft.
+- **Delete record:** review the selected record, tick confirmation for its ID, then submit Delete record. The handler rechecks confirmation and the selected ID before calling `delete_record()`. Confirmation clears on selection changes, successful writes and logout. Leaving management also clears its drafts and confirmation.
+
+IDs come from `get_all_records()`'s `row_id`, including gaps; duplicate places remain separately selectable. They never come from table positions or the seven-field Earthquake export. Every write handler rechecks authentication and uses a fresh `mode=rw` connection to the existing database. The backend retains validation and transaction control. Successful writes refresh the displayed data; zero affected rows report a missing/stale record. Neither ordinary reruns nor opening a view performs a mutation. Management changes only the configured database; source CSV and legacy account files are not rewritten.
+
+Management has automated AppTest coverage. **Manual browser create/update/delete verification is pending.**
 
 ## Week 8
 
@@ -39,7 +51,7 @@ Columns: `time`, `place`, `mag`, `mag_type`, `depth_km`, `significance`, `tsunam
 
 Legacy accounts persist in `DATA/users.txt`, created on first registration. Only usernames and password hashes are stored. This file is ignored by Git. Unknown usernames and wrong passwords produce the same failure message. The Streamlit application authenticates against the SQLite users table, not directly against this legacy file.
 
-`app_model/` contains database, schema, authentication, session and record helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` uses their `meets_magnitude()`, `to_dict()` and `summary()` methods for the protected view. Backend record-management functions exist, but no editing interface is provided.
+`app_model/` contains database, schema, authentication, session and record helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` uses their `meets_magnitude()`, `to_dict()` and `summary()` methods for the explorer. `app_view/manage.py` uses the separate DataFrame/row_id API and existing mutation helpers for management.
 
 ## Verification
 

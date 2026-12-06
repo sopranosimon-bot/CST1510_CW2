@@ -1,4 +1,4 @@
-"""Account registration and a protected, read-only earthquake explorer."""
+"""Account registration, a protected explorer and shared record management."""
 
 import sqlite3
 from contextlib import ExitStack, closing
@@ -10,6 +10,7 @@ from app_model.db import database_path
 from app_model.records import COLUMNS, get_earthquakes, records_table_exists
 from app_model.session import init_session, require_login
 from app_model.users import login_user, register_user
+from app_view.manage import clear_management_state, show_management
 
 
 def open_read_only_database():
@@ -89,6 +90,8 @@ def logout():
     st.session_state["username"] = ""
     st.session_state.pop("login_username", None)
     st.session_state.pop("login_password", None)
+    clear_management_state()
+    st.session_state.pop("app_view", None)
 
 
 def show_earthquakes(connections, conn=None):
@@ -170,7 +173,12 @@ def main():
         st.text(f"Welcome, {st.session_state['username']}!")
         st.success("You are logged in.")
         st.button("Log out", key="logout", on_click=logout)
-        show_earthquakes(connections, conn)
+        view = st.radio("View", ["Explore earthquakes", "Manage records"],
+                        key="app_view", horizontal=True, on_change=clear_management_state)
+        if view == "Manage records":
+            show_management()
+        else:
+            show_earthquakes(connections, conn)
 
 
 if __name__ == "__main__":

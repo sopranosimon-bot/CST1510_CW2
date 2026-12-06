@@ -724,3 +724,129 @@ and whitespace scans found no issues. No private DATA files, backups, environmen
 files or reset utility were selected. The existing configured Git identity is
 used for the requested local commit, `Add account registration to Streamlit`;
 the prior checkpoint remains its parent and unrelated work is preserved.
+
+## Protected earthquake record management - 6 December 2026
+
+Starting checkpoint: `7c544865d3d7d0a8d6b09f45f6575e7e182856fc`. The working tree
+and index were clean. The user reported that **registration worked in the
+browser**. This is user-reported manual verification, not a browser check repeated
+or independently observed by the assistant. It supersedes the earlier pending
+registration note. Manual create/update/delete verification remains pending.
+
+The assistant read the existing database, records, schema, authentication/session
+and interface code before implementing this bounded feature. New files are
+`app_view/__init__.py`, `app_view/manage.py` and
+`tests/test_streamlit_management.py`. main.py now offers a protected View radio:
+Explore earthquakes is the default and preserves the existing Earthquake-based
+workflow; Manage records calls the new view. Welcome/logout remain above either
+view, including data-loading errors. Logout clears management state and restores
+the default view for subsequent login. README documents the current behavior.
+
+Access rule, as explicitly requested: all authenticated accounts manage the same
+shared dataset. No role or ownership system was added. require_login() executes
+before management data is loaded or shown and again at the start of each write
+handler and the common write helper. Backend SQL, validation, transaction behavior
+and connection configuration are unchanged.
+
+Form behavior:
+
+- Add uses inputs for all seven fields: time/place/magnitude type as text,
+  magnitude/depth as floats, significance as a non-negative integer and tsunami
+  as 0 or 1. Only its submit callback calls add_record(), displaying the returned
+  ID on success. An existing empty records table retains the add form.
+- Management reads get_all_records() through a short-lived read-only connection.
+  The selector options are actual integer row_id values; labels contain ID, time
+  and place. A selected-record table is shown. No identifier is derived from a
+  list position, DataFrame index or Earthquake.to_dict().
+- Record and field selectors are outside the edit form. Their callbacks clear
+  stale drafts and delete confirmation. The replacement starts with the selected
+  field's current value; the existing backend validates/parses its text. The edit
+  callback checks the displayed (row_id, column) context and calls update_record()
+  exactly once. It does not loop over independent field updates.
+- Delete uses an explicit checkbox for the displayed ID and a separate submit
+  action. Checking the box reruns the read-only view but does not delete. The
+  handler verifies both confirmation and its bound row_id before delete_record().
+  Confirmation resets on record/field changes, successful writes, logout and
+  leaving management. Stale selection contexts are rejected before mutation.
+- Each mutation opens a fresh mode=rw SQLite URI connection via database_path(),
+  requiring the existing file and records table. contextlib.closing handles every
+  path; no connection or DataFrame is cached/stored in session state. The model
+  still manages its own transaction. Missing/unavailable databases and validation
+  errors produce messages, and zero affected rows report a missing/stale record.
+- Submit callbacks finish before the page reruns, so displayed data is re-read
+  after a successful write. Startup, ordinary reruns and view changes do not
+  import CSVs, migrate users, initialize tables or write records. Missing tables
+  receive a setup message even if the add handler is called directly.
+
+Checked the official [Streamlit session-state documentation](https://docs.streamlit.io/develop/api-reference/caching-and-state/st.session_state)
+for callbacks and updating widget state before widgets are rebuilt. The initial
+documentation connector request failed; the same official page was read directly.
+Submitted values are read from widget state, while callback arguments bind only
+the displayed row ID/field. No credentials or connections are kept in management
+state. The only existing-test adjustment adds the new app_view widget key to the
+login test's widget-state exclusion; the assertion still requires exactly the
+same two custom authentication fields. All previous tests/assertions remain.
+
+The new 21 unittest/AppTest methods use synthetic ordinary-user accounts and
+temporary databases under CST1510_DB_PATH, restoring the environment afterward.
+They exercise real backend helpers and verify:
+
+- Logged-out direct access to the view and all three write handlers stops before
+  database access; an expired session is rechecked on actual form submission.
+- Add persists exactly one validated record, returns its ID and leaves existing
+  accounts/records intact; reruns and unsubmitted forms do not repeat mutations.
+- Edit changes only the chosen field of the chosen database ID. Invalid dates,
+  text, fractional integer values, non-finite numbers and invalid flags fail
+  without replacing/truncating saved values.
+- IDs 1, 3 and 5 with duplicate place names remain distinct and correctly
+  targeted. Record/field changes refresh edit inputs and clear confirmation.
+- Delete without confirmation is blocked; confirmed deletion removes only the
+  selected row, refreshes selection and does not repeat. Mismatched edit/delete
+  contexts are rejected; externally removed rows yield actual zero-row results.
+- Empty records tables can add their first row. Successful add/edit/delete clear
+  confirmation. Logout clears all management keys and next login defaults to
+  Explore earthquakes.
+- Read connections enforce mode=ro; only submitted mutations use mode=rw. All
+  tracked connections close on success and validation/SQL failure. Test-only
+  check_same_thread=False permits meaningful cross-thread closure assertions.
+- Missing files are not created, missing tables are not initialized, corrupt
+  databases and unavailable/denied writes produce safe errors while keeping
+  logout available. Fresh independent connections verify saved changes.
+
+Focused verification:
+`.\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_management -v`
+passed **21 tests, 0 failed, 0 errors, 0 skipped**, in 9.831 seconds; exit 0.
+The output-filtering subprocess wrapper preserved the real exit code and found
+all real DATA files byte-for-byte unchanged. No real account was used and no
+real record was created, edited or deleted during development/testing.
+
+The complete suite was then run once after implementation:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+Result: **106 passed, 0 failed, 0 errors, 0 skipped**, in 31.187 seconds; exit 0.
+This includes all 85 prior tests and the 21 management tests. The wrapper's
+before/after comparisons confirmed that every real DATA file and all tested
+source/test files remained unchanged during the run. Only this documentation
+was subsequently updated to record results. No credentials or stored account
+hashes were displayed. Streamlit emitted its existing bare-mode ScriptRunContext
+warnings during AppTest; there were no uncaught application exceptions.
+
+`git diff --check` passed. The three new Python files were also inspected and
+passed in-memory compilation, whitespace and stored-credential-pattern checks.
+The current change set contains only the seven intended application, test and
+documentation files. Backend modules, dependencies and real DATA files are
+unchanged. The requested local commit is
+`Add protected earthquake record management`; no push is part of this task.
+
+Manual CRUD verification is still pending. The assistant did not open a browser
+or perform live-data management actions; successful browser registration is
+recorded solely from the user's explicit report above.
+
+Final staged review passed `git diff --cached --check`, including all new files,
+and repeated `git diff --check`. The seven explicitly selected paths match their
+reviewed working content after Git's line-ending normalization. Whitespace and
+credential-pattern scans found no issues. No unrelated staged work or private
+data was included; the local commit uses the existing configured Git identity.

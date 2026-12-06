@@ -113,7 +113,7 @@ class StreamlitLoginChecks(unittest.TestCase):
         self.assertEqual([button.label for button in app.button], ["Log out"])
         self.assertEqual(len(app.text_input), 0)
         self.assert_password_cleared(app)
-        widget_keys = {"login_username", "login_password", "login_submit", "logout"}
+        widget_keys = {"login_username", "login_password", "login_submit", "logout", "app_view"}
         self.assertEqual(set(app.session_state.to_dict()) - widget_keys,
                          {"authenticated", "username"})
 
