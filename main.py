@@ -174,6 +174,13 @@ def main():
         st.text(f"Welcome, {st.session_state['username']}!")
         st.success("You are logged in.")
         st.button("Log out", key="logout", on_click=logout)
+        st.markdown(
+            "**Project source study:** USGS catalogue earthquakes in the Turkey–Syria "
+            "region (35–40°N, 34–41°E), February 2023 UTC, magnitude 4.0 or greater. "
+            "The 6 December 2026 import contained 458 earthquakes. "
+            "Saved application edits can change this working dataset. These are stored "
+            "catalogue records, not live data or a complete record of every earthquake."
+        )
         view = st.radio("View", ["Explore earthquakes", "Manage records", "Dashboard"],
                         key="app_view", horizontal=True, on_change=clear_management_state)
         if view == "Manage records":

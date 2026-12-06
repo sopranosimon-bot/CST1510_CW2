@@ -1,6 +1,6 @@
 # CST1510 CW2 — Earthquake data and authentication
 
-This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management, a Dashboard and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries; the Dashboard adds metrics and charts of the stored records.
+This coursework project studies USGS catalogue earthquakes in the Turkey–Syria region during February 2023 UTC, with magnitude at least 4.0. The 6 December 2026 import contains 458 earthquakes. It uses bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management, a Dashboard and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries; the Dashboard adds metrics and charts of the stored records, including saved edits.
 
 ## Setup and run (Windows PowerShell)
 
@@ -23,7 +23,7 @@ For an unprepared checkout, run the loader explicitly:
 .\.venv\Scripts\python.exe -B load_data.py
 ```
 
-The loader backs up source data and any existing database under the ignored `DATA/backups/` folder, validates the seven-column CSV and loads it when the records table is absent. Repeated default runs preserve existing records and edits. The optional `--replace-records` flag deliberately replaces all records with the validated CSV after backup; do not use it to launch the application.
+The loader backs up source data and any existing database under the ignored `DATA/backups/` folder, validates the seven-column CSV and loads it when the records table is absent. Repeated default runs preserve existing records and edits. The legacy `--replace-records` flag deliberately replaces database records with the current CSV after backup and still follows the account-migration setup path. To reproduce this study, use the dedicated records-only command below. Neither command launches the application.
 
 Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt hashes; existing database usernames are not replaced. Source CSV/account files remain unchanged. After database setup, use **Create account** beneath the login form to register an ordinary user directly in SQLite, then log in. Confirm the password; it must contain at least eight characters and at most 72 UTF-8 bytes. Registration clears both password fields and does not automatically log you in. The legacy `auth.py` menu still writes file-based accounts, which require an explicit loader run to migrate. The user reported successful browser registration on 6 December 2026; this manual report and automated results are distinguished in `ASSISTANCE_LOG.md`.
 
@@ -53,13 +53,65 @@ The Dashboard's **Minimum magnitude** input defaults to 2.5, changes in steps of
 
 Empty datasets and filters with no matches display zero, dashes for unavailable maximum/median values, and no charts. Database/schema/validation failures instead display errors; invalid rows are not silently discarded. The connection closes before calculations and chart rendering. No data or connection is cached in session state.
 
-**Dashboard browser verification remains pending.** Automated tests inspect numerical results and serialized chart data/axes through AppTest; they do not replace the user's visual browser check.
+The user reported that the Dashboard browser checklist worked before the study replacement; this is user-reported manual verification. Automated tests inspect numerical results and serialized chart data/axes through AppTest. **Browser verification of the newly imported study remains pending.**
 
-## Week 8
+## Week 8 — Turkey–Syria earthquake study
 
-`fetch_data.py` requests up to 500 earthquakes of magnitude 2.5 or greater from the USGS API. It flattens JSON, selects seven columns, converts timestamps, extracts depth and drops invalid rows. It saves `DATA/raw.csv` without a pandas index. Requests use a timeout and handle network/HTTP/JSON failures; a refresh with fewer than 50 usable records preserves the existing CSV. Run this script only when intentionally refreshing the public dataset.
+The project initially used the lecturer's demonstration dataset. The user then selected this regional historical study and adapted the fetch/import workflow with assistance. It is a selected USGS catalogue snapshot, not live data or a complete record of every earthquake that occurred. The regional events are not all classified as aftershocks.
 
-Columns: `time`, `place`, `mag`, `mag_type`, `depth_km`, `significance`, `tsunami`. `mag` and `depth_km` are numeric; `mag_type` is a grouping category. The dataset should contain at least 50 rows after cleaning; the live row count can change.
+Source and parameter definitions: [USGS FDSN Event API](https://earthquake.usgs.gov/fdsnws/event/1/).
+
+| Study setting | Value |
+| --- | --- |
+| Format / event type | `geojson` / `earthquake` |
+| UTC interval | `2023-02-01T00:00:00Z <= time < 2023-03-01T00:00:00Z` |
+| Latitude / longitude rectangle | 35–40°N / 34–41°E |
+| Minimum magnitude | 4.0, inclusive |
+| Ordering | `time-asc` |
+
+The API uses an inclusive end time; the workflow explicitly excludes any event exactly at March 1. It checks source event IDs, event type, finite coordinates, exact UTC millisecond timestamps, study bounds and all seven existing application fields. Missing or invalid values fail the download; they are not filled or silently discarded. Distinct source IDs remain separate earthquakes even if their seven displayed values match. Study-specific checks are separate from general CRUD validation, so later application edits can fall outside the original study criteria.
+
+The live retrieval at **2026-12-06T10:58:01.960941Z** reconciled **458** events at the count endpoint both before and after downloading, **458** downloaded and unique IDs, **0** end-boundary exclusions, and **458** exported/imported records. Original event timestamps range from **2023-02-03T11:05:09.361Z** to **2023-02-28T23:32:10.728Z**, with magnitudes **4.0–7.8**. The existing application normalizes timestamps to whole UTC seconds: the CSV/database range is **2023-02-03 11:05:09** through **2023-02-28 23:32:10**. The manifest preserves the original millisecond timestamps and coordinates.
+
+`DATA/raw.csv` has exactly these columns in order: `time`, `place`, `mag`, `mag_type`, `depth_km`, `significance`, `tsunami`. Magnitude and depth are floating-point values; significance and tsunami are integers. `DATA/dataset_manifest.json` records the actual query, page requests, study boundaries, UTC retrieval time, source and exported event IDs, validation source fields, reconciled counts, boundary exclusions and CSV SHA-256. Both public files use LF line endings through `.gitattributes` so the checksum survives a Windows checkout.
+
+### Reproduce or stage the study
+
+Stop Streamlit first (Ctrl+C in its terminal). From the project folder, this explicit command downloads a fresh candidate, validates it, backs up the current dataset and installs only the earthquake records:
+
+```powershell
+.\.venv\Scripts\python.exe -B load_data.py --study --streamlit-stopped
+```
+
+`--streamlit-stopped` is the operator's confirmation; the command does not stop another process. `CST1510_DB_PATH` (or `--database`) selects the existing database. The study command refuses to create one. Catalogue revisions can change later counts; the new manifest records what was actually retrieved.
+
+To download for inspection without touching the live CSV/database:
+
+```powershell
+.\.venv\Scripts\python.exe -B fetch_data.py
+```
+
+The script prints a new directory under ignored `DATA/candidates/`. After review and stopping Streamlit, install that specific directory:
+
+```powershell
+.\.venv\Scripts\python.exe -B load_data.py --study-candidate '.\DATA\candidates\<printed-directory-name>' --streamlit-stopped
+```
+
+There is no total-record cap. Requests use pages of at most 20,000 events, the service limit, and compare unique IDs with matching count queries before and after download. Short/malformed pages, duplicate IDs, invalid records or unresolved count changes fail before publication. The retained Week 8 demonstration transformation helpers still have their earlier cleaning behavior; they are not used by the strict study import.
+
+### Backup, publication and recovery
+
+Before replacement, `backup_local_data()` uses SQLite's backup API and verifies integrity, schema and table contents. It also verifies byte-for-byte copies of the previous CSV, legacy account file and manifest when present. Backups stay under ignored `DATA/backups/`. This installation's backup is `DATA/backups/20261206T105847776893Z/`; it contains the previous 500-record database and CSV plus the unchanged legacy account file. No previous manifest existed.
+
+The study installer never calls migration or the internally committing record helpers. It owns one `BEGIN IMMEDIATE` transaction, deletes/inserts only `records`, checks all other tables/schema privately, and publishes the CSV and manifest by individual file renames before committing. Both existing account rows, roles and stored hashes were preserved; `users.txt` was unchanged. Saved management edits thereafter change only the working database, not the imported CSV/manifest.
+
+SQLite and the two public files are separate resources, not one atomic transaction. A durable ignored `DATA/.study-install.json` journal identifies the verified backup before mutation. Ordinary failures roll back and restore the previous database/files. If the process is killed or recovery cannot finish (for example because writes remain blocked), keep Streamlit stopped and repair the underlying issue, then run:
+
+```powershell
+.\.venv\Scripts\python.exe -B load_data.py --recover-study --streamlit-stopped
+```
+
+Recovery restores the previous dataset using SQLite's backup API and file replacements, then removes the journal. A remaining journal blocks another study installation. It does not prevent someone manually starting Streamlit; do not restart the app until recovery has completed.
 
 ## Week 9
 
@@ -80,4 +132,4 @@ Tests use temporary files/databases and synthetic accounts; AppTest selects its 
 
 ## GitHub
 
-Keep source files, tests, documentation and the public `DATA/raw.csv` in version control. Exclude private account files, databases, backups, secrets, virtual environments and local password-reset utilities. The teaching notebooks do not belong in this repository.
+Keep source files, tests, documentation, public `DATA/raw.csv` and `DATA/dataset_manifest.json` in version control. Exclude private account files, databases, backups, candidates, recovery journals, temporary publication files, secrets, virtual environments and local password-reset utilities. The teaching notebooks do not belong in this repository.

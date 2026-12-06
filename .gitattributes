@@ -1,0 +1,3 @@
+# Keep the published CSV checksum reproducible on Windows checkouts.
+DATA/raw.csv text eol=lf
+DATA/dataset_manifest.json text eol=lf

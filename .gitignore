@@ -7,6 +7,9 @@ __pycache__/
 DATA/app.db
 DATA/users.txt
 DATA/backups/
+DATA/candidates/
+DATA/.study-install.json
+DATA/.study-*.tmp
 DATA/*.bak
 *.db
 *.db-*

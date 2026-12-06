@@ -984,3 +984,167 @@ The verified source checkpoint is
 **123 passed, 0 failed, 0 errors, 0 skipped**. This update changes only this log;
 no application code or data was changed, and no test rerun was needed for this
 documentation-only update.
+
+## Turkey–Syria regional earthquake study - 6 December 2026
+
+The user explicitly approved replacing the demonstration dataset with a regional
+historical study and requested implementation, a verified backup, actual import,
+tests and one local commit. The project root was confirmed as
+`C:\Users\lildr\OneDrive\Desktop\CST1510\Week 08 - Pulling Real Data\CST1510_CW2`.
+The starting branch was `main` at
+`7b3503420d5936876548cc8fc2c8093059b08850`; the working tree and index were clean.
+No applicable AGENTS.md was found. Existing fetch, import, schema, database,
+record/authentication modules, backup helpers, README and relevant tests were
+read. The configured database resolved to this project's `DATA/app.db`, with
+500 records and two accounts before replacement.
+
+The project originally used the lecturer's demonstration dataset. The user
+selected the Turkey–Syria historical study; the assistant adapted its workflow
+and tests. This entry records assistance and verification, not an independently
+written assessed analysis or a claim that every regional event was an aftershock.
+
+Source validation and staging:
+
+- Checked the [USGS API documentation](https://earthquake.usgs.gov/fdsnws/event/1/)
+  for the count endpoint, inclusive end time, 20,000-event query limit and
+  one-based pagination offsets.
+- Replaced the old magnitude-2.5/500-event query configuration with earthquake
+  events in 35–40 degrees north, 34–41 degrees east, magnitude at least 4.0,
+  ordered by ascending time. The API query runs from February 1 through March 1,
+  2023 UTC inclusively; export explicitly excludes events exactly at March 1.
+- `download_study()` validates source IDs, event type, original millisecond UTC
+  timestamps, coordinates and magnitude, then calls the existing seven-field
+  record validation. It rejects invalid/missing values and duplicate source IDs.
+  Different source IDs are retained even if the displayed fields are identical.
+  General CRUD validation and the Earthquake class were not changed.
+- Pagination has no total-record cap. Full page lengths, unique IDs and matching
+  count-endpoint results before/after download are required. Count differences,
+  incomplete responses and invalid events fail before publication. The legacy
+  Week 8 cleaning helpers remain available for their existing tests; the study
+  workflow does not use their row-dropping behavior.
+- `stage_study()` writes only a new ignored candidate directory. Its public
+  manifest includes the exact query/page requests, boundaries, UTC retrieval
+  time, source/exported IDs, original source validation fields and coordinates,
+  reconciled counts, end-boundary exclusions and CSV SHA-256. The seven CSV
+  columns/order and their numeric types remain compatible with the application.
+  Application timestamps use the established whole-second UTC normalization;
+  exact source millisecond timestamps remain in the manifest.
+
+The first live staging attempt was safely rejected because the paginated USGS
+response omitted `metadata.count`. A diagnostic request found 458 actual features
+and pagination metadata (`limit`/`offset`), while both matching count requests
+returned 458. The validator was corrected to accept this observed response
+format: actual page length and both independent count requests remain mandatory;
+metadata count, when supplied, must agree. A focused regression test was added.
+The failed staging attempt left the real CSV, database, manifest state and
+private account file byte-for-byte unchanged. No invalid candidate was installed.
+
+Final live-fetch verification (separate from mocked automated tests):
+
+```powershell
+.\.venv\Scripts\python.exe -B fetch_data.py
+```
+
+This produced `DATA/candidates/turkey-syria-82mlug79/` at
+`2026-12-06T10:58:01.960941Z`. The successful staging run also left all existing
+live files unchanged. Revalidation before installation established:
+
+- API count before/after: **458 / 458**.
+- Downloaded / unique source IDs / exported CSV rows: **458 / 458 / 458**.
+- Events excluded at the exact March 1 boundary: **0**.
+- Original source UTC range: **2023-02-03T11:05:09.361Z** through
+  **2023-02-28T23:32:10.728Z**.
+- CSV UTC range: **2023-02-03 11:05:09** through **2023-02-28 23:32:10**.
+- Magnitude range: **4.0–7.8**.
+
+Replacement and preservation:
+
+- Windows process inspection found zero running Streamlit processes, including
+  a second check immediately before replacement. The CLI's
+  `--streamlit-stopped` flag records the operator's confirmation; it does not
+  itself stop processes.
+- The existing `load_csv()` and mutation helpers commit internally. The new
+  study installer therefore owns its records-only DELETE/INSERT transaction
+  directly, reusing validation instead of nesting a committing helper. It uses
+  `BEGIN IMMEDIATE`, parameterized INSERT values and an existing-file writable
+  SQLite connection with explicit cleanup. It never runs account migration,
+  creates tables or resets the schema.
+- Backups use SQLite's backup API, integrity checks and private comparisons of
+  schema/table contents (including row identifiers). CSV/account/manifest copies
+  are verified byte-for-byte. The installer rechecks that the database/files
+  have not changed after backup before proceeding.
+- The database and two published files are not one atomic resource. A durable
+  ignored recovery journal is written before mutation, then CSV and manifest
+  are individually published by file rename before the database commit. Handled
+  failures roll back and restore the verified previous database/files. A process
+  interruption or sustained recovery failure leaves the journal for explicit
+  `--recover-study --streamlit-stopped` recovery and blocks a new study import.
+  The user must keep Streamlit stopped while that journal remains.
+
+Actual installation command:
+
+```powershell
+.\.venv\Scripts\python.exe -B load_data.py --study-candidate '.\DATA\candidates\turkey-syria-82mlug79' --streamlit-stopped
+```
+
+Exit status was 0. The verified backup is
+`DATA/backups/20261206T105847776893Z/`, containing the previous 500-record
+database, original CSV and private account file. No previous manifest existed.
+The imported database has **458** records, with the same date/magnitude ranges
+as the CSV; SQLite integrity verification passed. A separate read-only
+post-install check confirmed **both account rows, roles and password hashes were
+identical**, the schema and all other tables were identical, and `users.txt` was
+byte-for-byte unchanged. Only counts and comparison results were displayed;
+no real account values or hashes were printed. Account migration was not run.
+
+The protected application description and README now describe the actual study,
+snapshot count/date, provenance and saved-edit behavior. Existing authentication,
+registration, logout, Earthquake methods, CRUD and Dashboard calculations remain
+unchanged. The public CSV and manifest use LF through `.gitattributes`, keeping
+the CSV checksum reproducible on Windows. `.gitignore` now also excludes study
+candidates, the recovery journal and temporary publication files.
+
+Automated verification used mocked network responses and temporary databases
+with synthetic accounts. The 31 added tests cover exact query/pagination,
+inclusive/exclusive boundaries, malformed/failed downloads, count discrepancies,
+source-ID handling, candidate checksum/provenance, configured database paths,
+backup verification, database and file publication failures, commit/finalization
+failures, interrupted recovery and account/other-table preservation. All 123
+existing tests/assertions were retained. No demo-specific exact-row-count
+assertion required replacement; the existing lab minimum-size check still passes.
+
+Focused runs:
+
+- Study plus existing regression/migration tests initially passed 40 tests in
+  2.525 seconds, with zero failures/errors/skips.
+- Expanded study checks passed 30 tests in 1.256 seconds before the live metadata
+  discovery. After its regression was added, all **31 study tests passed in
+  1.313 seconds**, with zero failures/errors/skips.
+- All focused wrappers confirmed the real DATA files were unchanged by tests.
+
+Complete suite, run once after implementation and the actual import:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+Result: **154 passed, 0 failed, 0 errors, 0 skipped**, in **51.383 seconds**;
+exit 0. The output-filtering wrapper propagated the actual exit code, confirmed
+all real DATA files were byte-for-byte unchanged by the run and confirmed the
+tested source/test files did not change during it. Only documentation was updated
+afterward. In-memory compilation, `git diff --check`, inspection of new files,
+published CSV/manifest revalidation and private/temporary-path ignore checks
+passed. Dependencies did not change.
+
+The user had previously reported successful Dashboard browser verification on
+the earlier dataset. **Browser verification of this newly imported study remains
+pending**; the assistant did not perform it. Catalogue revisions may change a
+future fetch, so manifests record actual counts rather than promising a fixed
+future result. The requested checkpoint is local only; no push is part of this
+study task.
+
+Future explicit reproduction (after stopping Streamlit):
+
+```powershell
+.\.venv\Scripts\python.exe -B load_data.py --study --streamlit-stopped
+```
