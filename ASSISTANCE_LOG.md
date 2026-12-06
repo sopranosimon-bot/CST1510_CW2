@@ -1,0 +1,629 @@
+# Assistance and verification log
+
+This log is chronological. Earlier findings describe the project at that time;
+later entries record subsequent changes, checks and remaining work.
+
+Date: 6 December 2026
+Scope: focused checking/debugging of the existing Earthquake class and existing tests. This is an assistance record, not an assessed report section.
+
+The audit is a historical snapshot. The partially added database modules and tests from the earlier assistant implementation batch were already present when this batch started. The user reported adding the Earthquake constructor, summary and magnitude comparison during guided work. This batch left earthquake.py unchanged.
+
+No local document defining the coursework's assistive-use policy was found in the inspected materials. This batch followed the user's stated limits: inspect, test, correct a small established defect, and describe the next task. It did not generate missing application features or assessment prose.
+
+Changes made by the assistant in this batch:
+
+| File | Change and reason |
+|---|---|
+| tests/test_database.py | Imported contextlib.closing and used it for the second read connection in test_csv_and_record_crud_persist. Previously, finally closed the connection before SQLite's connection context manager exited, causing ProgrammingError. The persistence assertions were retained. |
+| tests/test_earthquake.py | Added four test methods for constructor attributes, exact summary text, inclusive magnitude comparison, and a correctly typed real CSV record. The magnitude test includes 4.0, 4.2, 5.0 and the immediately adjacent representable floats around 4.2. |
+| ASSISTANCE_LOG.md | Recorded the scope, assistance, genuine results and remaining work. |
+
+Commands actually executed from the main project using its Python 3.12.10 virtual environment:
+
+| Command | Result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v (before changes) | 26 run: 25 passed, 0 assertion failures, 1 error, 0 skipped. Error: test_csv_and_record_crud_persist, sqlite3.ProgrammingError from closing the connection too early. |
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_earthquake tests.test_database.DatabaseChecks.test_csv_and_record_crud_persist -v | 5 passed, 0 failures/errors, 0 skipped. |
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v (after changes) | 30 passed, 0 failures/errors, 0 skipped. Exit code 0. |
+| .\.venv\Scripts\python.exe -B earthquake.py | Printed the established summary and True, True, False for thresholds 4.0, 4.2 and 5.0 with magnitude 4.2. |
+| Inline Python through .\.venv\Scripts\python.exe -B - | Read the first CSV row with csv.DictReader, converted its four numeric fields, constructed an Earthquake, and checked its stored values and exact magnitude boundary. Passed; to_dict was confirmed absent. |
+
+The unittest commands were launched through a subprocess wrapper which captured their output and displayed only test outcomes and safe diagnostic information. Before and after each test run, the wrapper compared all existing DATA file contents in memory. They were unchanged; no credentials or digest values were displayed. The first full-suite command genuinely exited 1; the focused and final full-suite commands exited 0.
+
+Verified behavior:
+
+- Constructor stores exactly time, place, mag, mag_type, depth_km, significance and tsunami with their supplied values.
+- summary() returned "Magnitude 4.2 earthquake at Practice location" for the practice object.
+- meets_magnitude() includes equality and does not round the next higher threshold down.
+- The real first record produced "Magnitude 2.93 earthquake at 49 km W of Petrolia, CA".
+- csv.DictReader returns strings. The caller converted mag/depth_km to float and significance/tsunami to int. Time, place and mag_type remained strings; tsunami was not converted using bool(string).
+- Existing tests passed for legacy/database authentication, safe SQL and record CRUD/persistence, invalid-data handling, CSV preservation, and backup/repeated-migration behavior in temporary databases.
+- Constructor dictionary checks inspect vars(quake). They do not verify dictionary export: Earthquake.to_dict() does not exist. The to_dict("records") call in app_model/records.py belongs to pandas, not Earthquake.
+
+No failures remain in the executed checks. Production integration is still missing: before these checks, the only Earthquake construction was the guarded practice block in earthquake.py. The new tests now also construct it. No application module imports or calls it.
+
+The appropriate integration boundary is a new get_earthquakes(conn) function in app_model/records.py wrapping the existing get_all_records(conn). The existing function returns a DataFrame containing row_id plus the seven data columns; keep that public behavior. An object adapter must select the seven data fields and exclude row_id before constructing Earthquake objects.
+
+Next coherent implementation task, proposed only:
+
+- Files: earthquake.py and app_model/records.py, with focused additions to tests/test_earthquake.py.
+- Add Earthquake.to_dict() and the get_earthquakes(conn) adapter.
+- Inputs: an existing Earthquake object for export; a SQLite connection containing earthquake records for the adapter.
+- Expected output: a fresh dictionary with exactly the seven CSV keys and unchanged values/types; a list of Earthquake objects for database reads.
+- Acceptance checks: exact keys and values; Earthquake(**quake.to_dict()) preserves the fields; changing an exported dictionary does not change the object; row_id is excluded; empty/missing records return []; numeric types and the inclusive boundary still work; get_all_records still returns its existing DataFrame; database contents remain unchanged; all existing tests stay green.
+- This next task was not implemented in this batch.
+
+Not verified here: fresh live API acquisition, migration of real private accounts, a Streamlit interface, AI or deployment. Database/authentication tests used synthetic accounts and disposable files. No application database was created in DATA, no real migration was run, and no source CSV/account contents were changed. Existing uncommitted work was preserved; no commits or pushes were made.
+
+## Object/data adapter follow-up - 6 December 2026
+
+The user explicitly requested this small implementation batch. The assistant
+added the two functions below and nine test methods, retaining the existing
+tests and assertions. The earlier statements that to_dict and the adapter were
+missing are historical; both now exist. This entry records technical assistance,
+not an assessed report section.
+
+Files changed in this batch:
+
+| File | Change and reason |
+|---|---|
+| earthquake.py | Added Earthquake.to_dict(). Each call returns a fresh dictionary containing exactly time, place, mag, mag_type, depth_km, significance and tsunami, using the existing attribute values. Extra attributes such as row_id are not exported. |
+| app_model/records.py | Imported Earthquake and added get_earthquakes(conn). It calls get_all_records(conn), selects COLUMNS to exclude row_id, validates each row with the existing validate_record(), and constructs Earthquake objects using seven explicit keyword arguments. |
+| tests/test_earthquake.py | Added two export tests and seven adapter tests using disposable SQLite databases. Updated the module description and constructor-test comment to reflect the now-implemented export. Existing tests/assertions were retained. |
+| ASSISTANCE_LOG.md | Preserved the earlier batch's record and appended the actual scope, verification and current integration status. |
+
+Validation and API decisions:
+
+- Reused validate_record without changing its existing rules. It produces float
+  values for mag/depth_km and int values for significance/tsunami. Numeric text
+  is accepted when valid. Missing/non-finite numbers, fractional integer fields,
+  negative significance and tsunami values outside 0/1 raise ValueError.
+  The adapter supplies no defaults and does not skip invalid rows. The same
+  validator also applies its existing date formatting and text trimming.
+- get_all_records is unchanged, including its DataFrame columns and row order.
+  An empty table and a missing table both produce an empty adapter list, matching
+  the reader's established empty-DataFrame behavior. No table is created.
+- The adapter does not open, close, commit or roll back connections and does not
+  write to the database. It leaves connection and transaction ownership with the
+  caller. The connection still works after the read, including after validation
+  failure.
+- Tests cover exact export keys/values and round-trip construction, independent
+  dictionaries, exclusion of row_id, reader delegation/order, numeric types,
+  empty/missing tables, unchanged DataFrames and database bytes, read-only
+  connections, and a caller's pending transaction remaining uncommitted.
+  A deliberately permissive legacy fixture tests valid numeric text and ten
+  invalid-value subcases without bypassing validation in production code.
+
+Commands run from the requested main project with its existing virtual environment:
+
+| Command | Actual result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v (before changes) | 30 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_earthquake -v | 13 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v (after changes) | 39 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| git -c safe.directory='C:/Users/lildr/OneDrive/Desktop/CST1510/Week 08 - Pulling Real Data/CST1510_CW2' --no-optional-locks diff --check | Exit 0; no whitespace errors. Git emitted line-ending notices for earlier changes in .gitignore, auth.py and fetch_data.py. No Git configuration was changed. |
+
+The test commands ran through the same output-filtering subprocess approach as
+the previous batch; the wrapper propagated the actual child process exit code.
+All existing DATA file contents were compared in memory before and after every
+test run and were unchanged. No credential or digest values were printed.
+Git still treats the files edited in this batch as untracked from earlier work,
+so the ordinary diff check does not include them; added lines were checked
+separately for trailing whitespace. A source comparison also confirmed that
+get_all_records was unchanged. Tests count methods, not individual subcases.
+
+No failures or unresolved defects were found in this task's executed checks.
+A search of project Python files found get_earthquakes calls only in tests.
+The adapter now exists in an application module, but no real application caller
+uses it yet: the class is not fully integrated into an application workflow.
+No UI, live API fetch, real-account migration or assessed report section was
+implemented or verified in this batch. Source CSV/private account contents and
+unrelated existing work were preserved; no commits or pushes were made.
+
+## Streamlit workflow inspection - 6 December 2026
+
+The user requested integration into one existing read-only Streamlit data view,
+with an explicit instruction to report the gap and give the first concrete task
+if no interface exists. Inspection was confined to this coursework project's
+file inventory, relevant application code, dependencies and assistance record.
+No lecturer demo was treated as the coursework application.
+
+Findings:
+
+- No Streamlit entry point, Data/Dashboard pages, pages directory or
+  app_model/session.py exists. The complete Python inventory was also checked
+  with Git ignore rules disabled, excluding the virtual environment and data.
+- auth.py::main is a terminal Register/Log in/Exit menu. It supplies no web
+  authentication guard or Streamlit session handling to preserve.
+- Streamlit is absent from requirements.txt and from the working Python 3.12.10
+  virtual environment, as checked with importlib.metadata.
+- The default DATA/app.db file is also absent. No database was created or
+  imported. app_model/db.py supports the CST1510_DB_PATH override for later tests.
+- get_earthquakes remains defined in app_model/records.py and called only by
+  tests. Application integration is incomplete.
+
+Only ASSISTANCE_LOG.md changed in this batch. No page/function/import code,
+dependencies or existing tests were changed, and no packages were installed.
+
+Actual checks:
+
+| Check/command | Result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v | 39 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| git -c safe.directory='C:/Users/lildr/OneDrive/Desktop/CST1510/Week 08 - Pulling Real Data/CST1510_CW2' --no-optional-locks diff --check | Exit 0. Existing line-ending notices concerned .gitignore, auth.py and fetch_data.py. No Git configuration was changed. |
+| Streamlit AppTest and application launch | Not run: neither a Streamlit interface nor the Streamlit package exists here. |
+
+The suite was run through an output-filtering subprocess wrapper that propagated
+its exit code. All existing DATA file contents were compared in memory before
+and after the run and were unchanged; no private values or digests were printed.
+The log is untracked from earlier work, so its new lines were also checked
+separately for trailing whitespace. No commits or pushes were made.
+
+The existing class/adapter tests still verify model-level magnitude boundaries,
+empty results and database preservation. They do not verify a web authentication
+guard, logged-in UI access, UI filtering/empty messages, selection state or the
+selected record's displayed summary. Those requested interface checks remain
+unperformed; they are not counted as skipped unittest cases.
+
+First concrete implementation task, proposed only: create a minimal Streamlit
+login/logout shell before adding the earthquake data view.
+
+- Files: main.py, app_model/session.py, requirements.txt and a focused unittest
+  module for Streamlit AppTest. Add a compatible Streamlit dependency as part of
+  that task; none was installed or selected during this inspection.
+- Inputs: a pre-created database selected through database_path()/CST1510_DB_PATH,
+  synthetic credentials in tests, and the existing
+  app_model.users.login_user(conn, username, password) returning (ok, message).
+- Output: a login form while logged out, a protected placeholder after successful
+  login, and a logout action that clears authenticated state. Check the session
+  guard before rendering protected content. Do not persist credentials in the
+  session or display them.
+- Keep the shell's database reads on a caller-owned connection, close it after
+  use, and show a setup message for a missing/unprepared database. Do not create,
+  migrate or import data during Streamlit reruns.
+- Acceptance: AppTest with a temporary database verifies logged-out blocking,
+  rejected credentials, successful login, session persistence across reruns and
+  logout. Database contents remain unchanged and all existing tests pass.
+
+After that prerequisite, the intended data-view flow is: authentication guard,
+get_earthquakes(conn), meets_magnitude(threshold), a table prepared with to_dict(),
+and summary() for an object selected from those same filtered results. The page
+must report empty/no-match results and validation errors. Existing DataFrame and
+row_id APIs must remain available for future management forms. This flow has not
+been implemented or verified.
+
+There is no runnable Streamlit launch command for the current files. Once the
+proposed main.py and dependency exist, the intended command from this project is:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run main.py
+```
+
+That is a future command, not a successful launch performed in this batch.
+
+## Environment and database setup - 6 December 2026
+
+The user explicitly authorized installing Streamlit and initializing the absent
+database, while leaving interface implementation for the next guided task.
+Earlier entries reporting an absent dependency/database are historical.
+
+Dependency work:
+
+- Added streamlit>=1.68,<2 to requirements.txt. The three existing requirements
+  were preserved. Installed Streamlit 1.68.0 into this project's existing Python
+  3.12.10 virtual environment, together with 22 required dependency packages.
+- All 38 pre-existing package versions were held fixed using a temporary pip
+  constraints file and verified unchanged afterward. No pip upgrade was made.
+  The temporary constraints additionally fixed Streamlit to the resolved 1.68.0.
+- The first dependency dry run failed with a package-server connection reset.
+  It changed no packages. A retry succeeded; the subsequent installation exited
+  0. There are no outstanding dependency conflicts. pip check passed both before
+  and after installation with "No broken requirements found."
+- Both import streamlit and from streamlit.testing.v1 import AppTest succeeded.
+  This verifies availability only; no application or AppTest UI scenario was run.
+- Consulted the official [Streamlit package page](https://pypi.org/project/streamlit/)
+  and [AppTest reference](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest).
+  The installed version was verified locally, not inferred from documentation.
+
+The actual installation used the following pip arguments via a subprocess
+wrapper; <temporary constraints file> was generated from the installed versions
+and removed automatically afterward:
+
+```text
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt --constraint <temporary constraints file> --upgrade-strategy only-if-needed --disable-pip-version-check --no-input --progress-bar off --retries 2 --timeout 30
+```
+
+Database preparation and results:
+
+- Read app_model/db.py, schema.py, records.py, users.py and load_data.py before
+  any real database connection. Resolved database_path().resolve() to
+  C:\Users\lildr\OneDrive\Desktop\CST1510\Week 08 - Pulling Real Data\CST1510_CW2\DATA\app.db.
+  The file was absent. The initialization wrapper checked absence again before
+  allowing the loader to run; it would have stopped if a database had appeared.
+- Validated the CSV header and every row with the existing COLUMNS and
+  validate_record implementation before import: 500 rows, 0 invalid rows.
+- Inspected the loader's replacement behavior: load_csv explicitly replaces
+  records, but run_migration with replace_records=False skips an existing records
+  table. No replacement flag was used. The loader creates backups before its
+  database operations and migrates only users whose names do not already exist.
+- The existing source account parser found 1 valid unique account, 0 duplicate
+  valid account rows, 0 invalid nonblank rows and 0 blank lines. There were 0
+  users in a pre-existing application database because the database was absent.
+- Ran run_migration once against the real target. It created the users/records
+  tables, loaded 500 records and migrated 1 user. Final counts: 500 records,
+  1 total user. No account was registered or reset in this batch.
+- Verified both table schemas and SQLite integrity through a read-only
+  connection. All stored records matched the validated CSV, including when read
+  through get_earthquakes. Compared migrated credential strings internally to
+  confirm exact preservation; no usernames, passwords or stored hashes appeared
+  in output.
+- Backup created at DATA/backups/20261206T064350881882Z/. Both source-file copies
+  were checked byte-for-byte. Original DATA/raw.csv and DATA/users.txt remained
+  unchanged. There was no existing database to back up.
+
+The following existing function was called from inline Python, run using
+.\.venv\Scripts\python.exe -u -B - from this project, after the preflight checks:
+
+```python
+from pathlib import Path
+from app_model.db import database_path
+from load_data import run_migration
+
+run_migration(
+    data_folder=Path("DATA").resolve(),
+    db_path=database_path().resolve(),
+    replace_records=False,
+)
+```
+
+This is explicit setup, not startup behavior. No import-time initialization or
+Streamlit rerun hook was added. Future UI code must not call the loader on each
+run. The existing synthetic migration tests cover repeat runs without duplicate
+accounts or replacement of record edits; the real loader was not run twice.
+
+Existing function contracts relevant to the next task (unchanged):
+
+| Function | Return and failure behavior | Connection ownership |
+|---|---|---|
+| database_path(path=None) | Returns a Path. An explicit argument takes precedence over CST1510_DB_PATH, then the default project DATA/app.db. It does not open the database. | No connection. |
+| connect_database(path=None) | Returns sqlite3.Connection; creates parent directories/database if needed. The special path ":memory:" opens an in-memory database. Filesystem/SQLite opening errors propagate. | The caller must close it. A connection context manager commits/rolls back but does not close; use contextlib.closing or an explicit close. |
+| register_user(conn, username, password) | Returns (True, "Registered. You can log in now.") on success, or (False, message) for input-validation failure or a case-insensitive duplicate username. Passwords must have at least 8 characters and at most 72 UTF-8 bytes. Successful registration hashes with bcrypt and commits the insertion; it requires a writable connection. Other SQLite operational errors propagate. | Uses the supplied connection and leaves it open. |
+| login_user(conn, username, password) | Returns (True, "Welcome back!") on success. Invalid/unknown credentials, oversized input or a malformed stored hash return (False, "Wrong username or password."). Missing-table/other SQLite operational errors propagate. No session is created by this function. | Read-only operation on the supplied connection; leaves it open. |
+| run_migration(data_folder=DATA_FOLDER, db_path=None, replace_records=False) | Returns a dictionary with backup, records_loaded, records and users_added. In this setup records_loaded=500, records=500 and users_added=1. Backup/CSV/database exceptions propagate to a direct caller; the existing CLI reports a generic failure and exits 1. | Opens and closes its own connection using contextlib.closing. |
+
+Verification performed after installation and database setup:
+
+| Check | Actual result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v | Run once after setup: 39 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| .\.venv\Scripts\python.exe -m pip check --disable-pip-version-check | Exit 0; no broken requirements. |
+| git -c safe.directory='C:/Users/lildr/OneDrive/Desktop/CST1510/Week 08 - Pulling Real Data/CST1510_CW2' --no-optional-locks diff --check | Exit 0; no whitespace errors. Git emitted line-ending notices, including for requirements.txt. |
+| git check-ignore / git ls-files checks | Application database, account file, actual backup files, virtual environment and secret paths are ignored and untracked. Existing .gitignore rules were sufficient and were not changed. |
+
+The unittest command ran through an output-filtering wrapper that propagated
+the child exit code. All DATA file contents, including the newly initialized
+database and backups, were unchanged by the test run. The untracked log's new
+lines were also checked separately for trailing whitespace.
+
+Reviewable file changes in this batch: requirements.txt and ASSISTANCE_LOG.md.
+Ignored local changes: installed packages in .venv, new DATA/app.db and the
+timestamped backup folder. Existing model code, tests, source data and unrelated
+work were preserved. No commits or pushes were made.
+
+No setup blocker remains. main.py, the Streamlit login/session interface and
+protected pages remain unimplemented for the next guided task. No real-account
+interactive login was attempted; authentication tests used synthetic accounts.
+
+## Minimal Streamlit login/session interface - 6 December 2026
+
+The user authorized only login, a protected home section, logout and their
+tests. The assistant read the existing database/authentication implementations
+and added the following files; the existing 39 tests and model implementations
+were retained without changes.
+
+| File | Assistance provided |
+|---|---|
+| main.py | Added the real Streamlit entry point, requested title, username/password form, submit callback calling the existing login_user, protected welcome section and logout callback. |
+| app_model/session.py | Added init_session() and require_login(). Defaults are set only when absent; unauthenticated access stops before protected content. |
+| tests/test_streamlit_login.py | Added 14 unittest/AppTest methods using temporary databases, synthetic credentials and a restored CST1510_DB_PATH override. |
+| ASSISTANCE_LOG.md | Recorded implementation decisions, actual test attempts, corrections, final results and limits. |
+
+How the implementation works:
+
+- main() displays "CST1510 Earthquake Explorer" and initializes the two custom
+  authentication fields: authenticated and username. These belong to the current
+  Streamlit session, not a module-level dictionary or shared cache.
+- The logged-out form uses a password-type text input and clear_on_submit=True.
+  Its submit_login() callback reads the newly submitted widget values, immediately
+  clears the password widget, resets authentication/identity, and rejects empty
+  credentials. Authentication is performed only on form submission.
+- The callback resolves database_path(), respecting CST1510_DB_PATH, and checks
+  is_file() before opening a connection. SQLite mode=ro prevents file creation
+  even if the database disappears after that check. This deliberately uses a
+  read-only SQLite connection instead of the existing helper that can create a
+  missing database; database_path() and login_user() are reused unchanged.
+- contextlib.closing closes the connection after successful/rejected login and
+  after a database query error. The existing login_user returns (ok, message).
+  Only ok is True sets authenticated and the stripped username. SQLite/OSError
+  failures produce a fixed helpful message, without raw exceptions or credentials.
+- require_login() runs before the welcome text, "You are logged in." and logout
+  button. Ordinary reruns preserve authenticated state. logout() resets the login
+  flag, clears identity and removes old form inputs.
+- Both button callbacks run before Streamlit's automatic page rerun, so successful
+  login reaches the protected section and logout returns to the form without an
+  extra explicit st.rerun(). The password exists only transiently in its input
+  and callback-local variable; no password, hash or connection is placed in custom
+  authentication state. Error feedback is rendered directly, not saved there.
+- No migration, CSV import, table setup, account creation or database write is
+  part of app startup, imports, login, logout or reruns. Registration and data
+  tables/charts/CRUD were not added.
+
+The callback design was checked against the official
+[form processing guide](https://docs.streamlit.io/develop/concepts/architecture/forms)
+and [form API](https://docs.streamlit.io/develop/api-reference/execution-flow/st.form).
+The installed Streamlit version is 1.68.0; its local API signatures and actual
+AppTest execution were also checked.
+
+Test coverage:
+
+- Fresh sessions and a direct script using require_login cannot render protected
+  content; the password input uses password mode.
+- Unsubmitted form input does not authenticate. Wrong/unknown and empty
+  credentials remain logged out. Successful authentication uses the real bcrypt
+  login implementation and reaches the expected welcome section.
+- Authentication persists across ordinary reruns; logout clears access, identity
+  and old inputs. Independent AppTest sessions do not share authentication.
+- A missing database shows a message without creating a file or parent directory.
+  A simulated SQLite connection failure and a real missing-users-table query
+  failure leave the user logged out and clear the password.
+- Captured real SQLite connections reject further queries after success,
+  credential rejection or query failure, demonstrating that they were closed.
+- Login, reruns, logout and rejected login leave the temporary database bytes
+  unchanged, including its record rows and stored account data. No extra files
+  appear in that temporary data folder.
+- New tests use only synthetic accounts in temporary databases, restore the
+  environment after each test, and never authenticate with the real account.
+  Authentication is not mocked into succeeding: spies delegate to login_user;
+  only infrastructure errors are injected in their dedicated failure test.
+
+Actual test attempts and corrections:
+
+| Command/check | Result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_login -v (first draft) | 14 methods run: 6 passed, 1 failed, 7 had errors, 0 skipped. unittest reported 11 error entries because some methods contained multiple failing subtests. Exit 1. |
+| Inline diagnostic of the two affected test patterns | 2 methods run: 1 failure and 1 error; used to inspect the test API mistakes, not a passing verification. |
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_login -v (after corrections) | 14 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v | 53 passed, 0 failed, 0 errors, 0 skipped; exit 0. Includes all 39 existing tests. |
+| git -c safe.directory='C:/Users/lildr/OneDrive/Desktop/CST1510/Week 08 - Pulling Real Data/CST1510_CW2' --no-optional-locks diff --check | Exit 0. Existing line-ending notices were informational. |
+| In-memory Python compilation and added-file whitespace checks | Passed for all three new Python files. The untracked files/log were checked separately because ordinary git diff omits them. |
+
+The draft tests incorrectly accessed AppTest's public session object through
+filtered_state; Streamlit 1.68 exposes to_dict() instead. They also attempted to
+submit staged form values after a separate unsubmitted AppTest.run(), which had
+discarded those staged edits. The tests now use to_dict() and enter credentials
+again when checking explicit submission. All intended assertions were retained;
+the production implementation needed no changes after these test corrections.
+
+Counting correction: the first output-filtering wrapper printed 2 passed by
+subtracting 11 subtest error entries and 1 failure from 14 methods. That was not
+the number of passing methods. The table above correctly counts 6 passed methods,
+1 failed method and 7 errored methods; subsequent wrapper summaries count unique
+method IDs. The raw unittest failure/error results were not hidden or treated as
+a pass.
+
+The test commands ran through output-filtering subprocess wrappers that
+propagated their actual exit codes. Before/after byte comparisons found all real
+DATA files, including the application database, CSV, private account file and
+backups, unchanged. No password or stored hash values were printed. Streamlit
+emitted its bare-mode "missing ScriptRunContext" warning while AppTest was used;
+the final tests passed with no uncaught application exceptions.
+
+The application can now be launched from this project with:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run main.py
+```
+
+This batch verified the actual entry-point script through AppTest; it did not
+launch a browser/server or attempt an interactive login with the real account.
+There are no remaining failures in the executed checks. Registration, earthquake
+views and charts/CRUD remain for later tasks, and get_earthquakes is still not
+called by this login-only application. No commits or pushes were made.
+
+## Protected Earthquake model integration - 6 December 2026
+
+The user authorized one protected, read-only earthquake view. The assistant
+extended main.py, added tests/test_streamlit_earthquakes.py and updated this log.
+The existing Earthquake class, database/validation/authentication modules,
+session guard, dependencies and all 53 existing tests/assertions were preserved.
+Earlier entries saying that no application calls get_earthquakes are historical:
+main.py::show_earthquakes now calls it in the real protected application.
+
+Implementation and method use:
+
+- require_login() executes before earthquake loading or display. Welcome text
+  and the logout button are rendered before the data view, so data errors cannot
+  remove the logout action.
+- open_read_only_database() resolves database_path(), checks that the file
+  exists and opens its URI with mode=ro. main() owns the current run's connection
+  through ExitStack and contextlib.closing, including when guards stop execution
+  or loading fails. No connection or object list is put in session state/cache.
+- To retain the existing one-connection-per-login behavior, the keyed submit
+  trigger is now handled before rendering the form, rather than in a login
+  callback. submit_login(connections) still calls the existing login_user only
+  on submission and clears the password before creating widgets. Successful
+  authentication and the first earthquake read share that run's connection.
+  Later authenticated reruns open a fresh read-only connection. Logout remains
+  a callback. All 14 existing login tests passed without changes.
+- show_earthquakes() calls get_earthquakes(conn) to obtain validated objects.
+  A missing records table receives a setup error in the UI; the existing
+  DataFrame/adapter behavior for a missing table was not changed.
+- "Minimum magnitude" is an unbounded number input with value=2.5 and step=0.1.
+  The filtered list calls each object's meets_magnitude(threshold), retaining
+  the existing inclusive comparison. Counts are the filtered/total list lengths.
+- The displayed DataFrame is built from quake.to_dict() for each filtered
+  object, using the existing COLUMNS order: time, place, mag, mag_type, depth_km,
+  significance, tsunami. st.dataframe(..., hide_index=True) preserves numeric
+  values and excludes database row_id metadata. Backend management APIs remain
+  unchanged.
+- The selector's underlying options are integer positions in the current
+  filtered list. Labels contain a one-based position, time and place, so repeated
+  place names remain distinct. It deliberately has no fixed key: changed option
+  labels reset it to a current option. Its return value indexes the current list,
+  and that object's summary() is displayed. No previous object/summary is saved.
+- Filter and selector values use Streamlit's widget-managed state, leaving only
+  authenticated and username as custom authentication state. Empty data and no
+  matches show counts and separate explanatory messages, with no selector or old
+  summary. Missing/unreadable databases, invalid rows and missing schema show
+  errors instead of being reported as legitimate empty data.
+- No CSV import, migration, table creation/reset, account creation, data writes,
+  registration, CRUD or charts were added to application startup or reruns.
+
+Checked the installed Streamlit 1.68.0 signatures and the official
+[widget behavior guide](https://docs.streamlit.io/develop/concepts/architecture/widget-behavior),
+[selectbox API](https://docs.streamlit.io/develop/api-reference/widgets/st.selectbox)
+and [DataFrame API](https://docs.streamlit.io/develop/api-reference/data/st.dataframe).
+Small isolated AppTest probes verified that unnamed widgets add no public custom
+state keys, a changed selector option set resets an out-of-range position, and
+hide_index=True is present in the rendered table configuration.
+
+The 19 new unittest/AppTest methods use synthetic accounts and temporary
+databases selected through CST1510_DB_PATH, restoring the environment after each
+test. Normal flows use the real adapter and class methods. Coverage includes:
+
+- Logged-out access cannot call the earthquake reader or display its controls;
+  logout blocks further queries and removes data/selection/summary output.
+- Successful login shows the expected seven-column numeric table, hidden pandas
+  index, float default/step and accurate "Showing X of Y earthquakes" counts.
+- Exact magnitude equality includes the record, lower magnitudes are excluded,
+  and thresholds below/above the dataset range are accepted.
+- Selecting different rows produces their corresponding summaries. Filtering
+  cannot leave a position outside the new result list or a removed row's summary.
+  Duplicate place labels are separately selectable by position/time.
+- Empty tables, no matches, a single record and identical magnitudes all work.
+  Returning from no matches rebuilds a valid selector and current summary.
+- Missing files do not create a file or parent directory. A corrupt SQLite
+  fixture, fractional significance, missing records table and incomplete schema
+  produce clear loading/validation errors while preserving home/logout.
+- A SQLite authorizer denying record reads exercises the real pandas-wrapped
+  database error path. Read-only enforcement rejects attempted writes in the
+  disposable fixture. Connections are closed on normal reads and query failure,
+  and application actions preserve all temporary database bytes and account data.
+
+Actual verification, using the project's existing virtual environment:
+
+| Command/check | Result |
+|---|---|
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_login -v | 14 passed, 0 failed, 0 errors, 0 skipped; exit 0, after the main.py adaptation. |
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_earthquakes -v (first draft) | 19 methods run: 17 passed, 0 failed assertions, 2 errored methods, 0 skipped. unittest reported 4 error entries from connection cleanup; exit 1. |
+| .\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_earthquakes -v (after test correction) | 19 passed, 0 failed, 0 errors, 0 skipped; exit 0. |
+| .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v | 72 passed, 0 failed, 0 errors, 0 skipped; exit 0. Includes all 53 existing tests. |
+| git -c safe.directory='C:/Users/lildr/OneDrive/Desktop/CST1510/Week 08 - Pulling Real Data/CST1510_CW2' --no-optional-locks diff --check | Exit 0; no whitespace errors. Existing line-ending notices were informational. |
+| In-memory compilation and whitespace checks for main.py and the new test file | Passed. Untracked additions/log lines were checked separately because ordinary git diff omits them. |
+
+The first new test run exposed a test-only thread issue: AppTest opens SQLite
+connections in its script thread, while unittest inspections/cleanup run in the
+test thread. The two connection-tracking fixtures now set check_same_thread=False
+only on their temporary connections. Their closed-connection assertions therefore
+test actual closure rather than SQLite's thread restriction, and cleanup can run
+safely. Production SQLite settings and the intended assertions were unchanged.
+
+The unittest commands ran through output-filtering subprocess wrappers that
+propagated real exit codes and counted unique methods separately from repeated
+error entries. Before/after byte comparisons showed every real DATA file,
+including the application database, CSV, private accounts and backups, unchanged.
+No private account values or stored hashes were displayed. Streamlit emitted its
+existing bare-mode ScriptRunContext warnings during AppTest; final checks had no
+uncaught application exceptions.
+
+The real application caller and its model integration are now implemented and
+verified through AppTest. No browser/server session or real-account interactive
+login was attempted in this batch. No failing checks remain. Registration, CRUD
+and charts remain for later tasks. No commits or pushes were made.
+
+## Local application checkpoint - 6 December 2026
+
+The user requested one local commit named `Add authenticated earthquake explorer`.
+The assistant inspected the actual repository under
+`Week 08 - Pulling Real Data/CST1510_CW2`, its `main` branch, configured `origin`,
+history and staged/unstaged changes. The index was initially empty. The selected
+checkpoint includes the existing application, its complete local backend/model
+dependencies, explicit migration/fetch/legacy-authentication scripts, requirements,
+ignore rules, tests and supporting documentation. The public CSV and original
+test file were already tracked and unchanged. No application behavior was changed
+for this checkpoint. README setup/launch instructions were brought up to date;
+one pre-existing trailing-space line in this log and a surplus blank line at the
+end of the historical audit were cleaned up.
+
+User-reported manual browser verification (reported by the user, not repeated or
+independently observed by the assistant in this batch):
+
+- Login worked.
+- Setting minimum magnitude to 4.0 filtered earthquakes successfully.
+- Selecting different earthquakes displayed their matching summaries.
+- Logout hid protected content.
+- Logging in again restored access.
+
+Registration was checked separately by inspecting the entry point and existing
+authentication code/tests. `main.py` has login/logout and a protected read-only
+view, but no registration interface. `app_model.users.register_user(conn,
+username, password)` provides database registration; the legacy `auth.py` menu
+provides file-based registration. Those paths have automated temporary-fixture
+tests. Successful browser login is not evidence of browser registration, and the
+user did not report registering through the browser.
+
+The existing CRUD contracts were also reviewed without changing them:
+`add_record(conn, values)` validates all seven fields and returns a new SQLite
+rowid; `update_record(conn, row_id, column, value)` and
+`delete_record(conn, row_id)` return the affected-row count (normally 1, or 0 for
+a missing record/table). Update validates an allowlisted field. Updates/deletions
+require the database `row_id` exposed by `get_all_records`, not a selector position
+or the seven-field Earthquake export. The helpers manage transactions but leave
+connection closure to callers. Validation/SQL errors propagate. These record
+helpers enforce no user role or ownership restrictions; the records schema has
+no owner field. The current web application has no management forms and opens
+only read-only connections.
+
+Private account files, the live database, backups, virtual environment and
+secrets were excluded from the reviewed file list; the existing ignore rules
+were checked. No temporary password-reset utility exists in this checkout and
+none is included. Candidate text was scanned for stored bcrypt values, private
+keys and common access-token patterns without printing any matching contents;
+no matches were found. No account reset or real-data migration was performed.
+
+Fresh automated verification for this checkpoint:
+
+- `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v` ran once:
+  **72 passed, 0 failed, 0 errors, 0 skipped** in 18.616 seconds; exit 0.
+  This includes the database/legacy registration tests, 14 login/session AppTest
+  methods and 19 earthquake-view AppTest methods. No assertions were changed.
+- The command ran in an output-filtering subprocess wrapper that preserved its
+  actual exit code. All candidate file bytes were identical before/after the run,
+  and every real DATA file was byte-for-byte unchanged. Only documentation was
+  subsequently updated to record these results. AppTest emitted its existing
+  bare-mode ScriptRunContext warnings; no application exceptions remained.
+- `git diff --check` passed. New files are also checked in the staged checkpoint
+  below, because an unstaged diff alone does not include untracked files.
+
+Neither Git identity field was configured. As explicitly authorized by the user,
+the repository-local identity was set to Simon Sokolowski and
+244851221+sopranosimon-bot@users.noreply.github.com; global Git configuration was
+not changed. Git's ownership safeguard required a per-command safe.directory
+override for this exact project, without changing the global trusted-directory
+list. The configured origin is
+`https://github.com/sopranosimon-bot/CST1510_CW2.git` for fetch and push; no remote
+network operation was performed.
+
+The first staged whitespace check found the historical audit's surplus blank
+line at EOF. Only that formatting was corrected; its historical findings were
+preserved. No source-code or test changes were needed after the successful run.
+
+After that correction, both `git diff --check` and `git diff --cached --check`
+passed, including all newly added files. The 26 explicitly reviewed paths produce
+24 changed files; the public CSV and original test remain unchanged. Staged text
+matches the reviewed working files apart from Git's line-ending normalization.
+The staged credential-pattern scan and full candidate whitespace scan found no
+issues. There are no unrelated staged files, and no private data or reset utility
+is tracked. This checkpoint records preparation and verification only; it does
+not claim new browser checks, registration UI, CRUD UI or charts. No push is part
+of this task.

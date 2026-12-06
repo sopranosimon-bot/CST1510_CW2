@@ -9,67 +9,62 @@ Run it:  python auth.py
 from pathlib import Path
 from getpass import getpass
 
-import bcrypt
+from app_model.users import (
+    LOGIN_FAILED,
+    generate_hash,
+    is_valid_hash,
+    read_users_file,
+    validate_password,
+    validate_username,
+)
 
 USERS_FILE = Path(__file__).parent / "DATA" / "users.txt"
 
 
-def generate_hash(password):
-    """Turn a password into a bcrypt hash (returned as text)."""
-    byte_password = password.encode("utf-8")
-    salt = bcrypt.gensalt()
-    hashed = bcrypt.hashpw(byte_password, salt)
-    return hashed.decode("utf-8")
-
-
-def is_valid_hash(password, hashed):
-    """True if the password matches the stored hash."""
-    return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
-
-
 def user_exists(username, path=USERS_FILE):
-    """True if this username is already in the file."""
-    if not path.exists():
-        return False
-    with open(path, "r") as file:
-        for line in file:
-            stored_name, _ = line.strip().split(",", 1)
-            if stored_name.lower() == username.lower():
-                return True
-    return False
+    """Ignore malformed legacy rows instead of failing on a split."""
+    return any(name.lower() == username.strip().lower()
+               for name, _ in read_users_file(path))
 
 
 def register_user(username, password, path=USERS_FILE):
     """Add a new user. Returns (True or False, a message)."""
-    username = username.strip()
-    if username == "" or any(char in username for char in ",\r\n"):
-        return False, "Username cannot be empty or contain commas or line breaks."
-    if len(password) < 8:
-        return False, "Password must be at least 8 characters."
-    if len(password.encode("utf-8")) > 72:
-        return False, "Password must be at most 72 UTF-8 bytes."
-    if user_exists(username, path):
-        return False, "That username is already taken."
-
-    path.parent.mkdir(exist_ok=True)
-    with open(path, "a") as file:
-        file.write(f"{username},{generate_hash(password)}\n")
+    error = validate_username(username) or validate_password(password)
+    if error:
+        return False, error
+    username, path = username.strip(), Path(path)
+    try:
+        if user_exists(username, path):
+            return False, "That username is already taken."
+        original = path.read_bytes() if path.exists() else b""
+        try:
+            original.decode("utf-8-sig")
+            encoding = "utf-8"
+        except UnicodeDecodeError:
+            encoding = "cp1252"
+        separator = "\n" if original and not original.endswith((b"\n", b"\r")) else ""
+        entry = f"{separator}{username},{generate_hash(password)}\n"
+        entry.encode(encoding)  # Validate before opening the file for append.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding=encoding, newline="") as file:
+            file.write(entry)
+    except (OSError, UnicodeError):
+        return False, "Account storage could not be read or written."
     return True, "Registered. You can log in now."
 
 
 def login_user(username, password, path=USERS_FILE):
     """Check a username and password. Returns (True or False, a message)."""
-    if len(password.encode("utf-8")) > 72:
-        return False, "Wrong username or password."
-    if path.exists():
-        with open(path, "r") as file:
-            for line in file:
-                stored_name, stored_hash = line.strip().split(",", 1)
-                if stored_name.lower() == username.strip().lower():
-                    if is_valid_hash(password, stored_hash):
-                        return True, "Welcome back!"
-                    break
-    return False, "Wrong username or password."      # the same message for both problems, on purpose
+    if not isinstance(username, str):
+        return False, LOGIN_FAILED
+    try:
+        for stored_name, stored_hash in read_users_file(path):
+            if stored_name.lower() == username.strip().lower():
+                if is_valid_hash(password, stored_hash):
+                    return True, "Welcome back!"
+    except (OSError, UnicodeError):
+        pass
+    return False, LOGIN_FAILED
 
 
 def main():

@@ -1,0 +1,135 @@
+"""Protected, read-only earthquake explorer; no database setup or record writes."""
+
+import sqlite3
+from contextlib import ExitStack, closing
+
+import pandas as pd
+import streamlit as st
+
+from app_model.db import database_path
+from app_model.records import COLUMNS, get_earthquakes, records_table_exists
+from app_model.session import init_session, require_login
+from app_model.users import login_user
+
+
+def open_read_only_database():
+    """Open only an existing database; the caller owns and closes the connection."""
+    path = database_path().resolve()
+    if not path.is_file():
+        raise FileNotFoundError("The configured database file is missing.")
+    return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=10)
+
+
+def submit_login(connections):
+    """Process submission before rebuilding widgets; share this run's connection."""
+    username = st.session_state.get("login_username", "").strip()
+    password = st.session_state.get("login_password", "")
+    # Reset the submitted password before creating any input widgets this run.
+    st.session_state["login_password"] = ""
+    st.session_state["authenticated"] = False
+    st.session_state["username"] = ""
+
+    if not username or not password:
+        st.error("Enter both your username and password.")
+        return
+
+    try:
+        conn = connections.enter_context(closing(open_read_only_database()))
+        ok, message = login_user(conn, username, password)
+    except FileNotFoundError:
+        st.error("The account database is missing. Complete database setup before logging in.")
+        return
+    except (OSError, sqlite3.Error):
+        st.error("The account database is unavailable. Check its setup and try again.")
+        return
+
+    if ok is True:
+        st.session_state["authenticated"] = True
+        st.session_state["username"] = username
+    else:
+        st.error(message)
+    return conn
+
+
+def logout():
+    """Clear identity and old form inputs before the automatic page rerun."""
+    st.session_state["authenticated"] = False
+    st.session_state["username"] = ""
+    st.session_state.pop("login_username", None)
+    st.session_state.pop("login_password", None)
+
+
+def show_earthquakes(connections, conn=None):
+    """Load fresh objects and render a view derived only from the current results."""
+    require_login()
+    try:
+        if conn is None:
+            conn = connections.enter_context(closing(open_read_only_database()))
+        if not records_table_exists(conn):
+            st.error("The earthquake records table is missing. Complete database setup first.")
+            return
+        earthquakes = get_earthquakes(conn)
+    except FileNotFoundError:
+        st.error("The earthquake database is missing. Check the database setup and try again.")
+        return
+    except (OSError, sqlite3.Error, pd.errors.DatabaseError):
+        st.error("Earthquake data could not be read. Check the database and try again.")
+        return
+    except (ValueError, KeyError):
+        st.error("Some earthquake records are invalid. Check the data and try again.")
+        return
+
+    threshold = st.number_input("Minimum magnitude", value=2.5, step=0.1)
+    if threshold is None:
+        st.info("Enter a minimum magnitude to filter earthquakes.")
+        return
+    filtered = [quake for quake in earthquakes if quake.meets_magnitude(threshold)]
+    st.caption(f"Showing {len(filtered)} of {len(earthquakes)} earthquakes")
+
+    if not earthquakes:
+        st.info("No earthquake records are available.")
+        return
+    if not filtered:
+        st.info("No earthquakes meet the selected threshold.")
+        return
+
+    table = pd.DataFrame([quake.to_dict() for quake in filtered], columns=COLUMNS)
+    st.dataframe(table, hide_index=True)
+
+    # No fixed key: changed option labels reset selection to a current option.
+    selected = st.selectbox(
+        "Select an earthquake",
+        options=range(len(filtered)),
+        format_func=lambda index: (
+            f"{index + 1} | {filtered[index].time} | {filtered[index].place}"
+        ),
+    )
+    if selected is not None:
+        st.text(filtered[selected].summary())
+
+
+def main():
+    st.title("CST1510 Earthquake Explorer")
+    init_session()
+
+    # Own at most one connection for this page run, including the first login.
+    with ExitStack() as connections:
+        conn = None
+        if st.session_state["authenticated"] is not True:
+            if st.session_state.get("login_submit", False):
+                conn = submit_login(connections)
+            if st.session_state["authenticated"] is not True:
+                with st.form("login_form", clear_on_submit=True):
+                    st.text_input("Username", key="login_username")
+                    st.text_input("Password", type="password", key="login_password")
+                    st.form_submit_button("Log in", key="login_submit")
+
+        require_login()
+        st.text(f"Welcome, {st.session_state['username']}!")
+        st.success("You are logged in.")
+        st.button("Log out", key="logout", on_click=logout)
+        show_earthquakes(connections, conn)
+
+
+if __name__ == "__main__":
+    main()

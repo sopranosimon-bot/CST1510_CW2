@@ -1,21 +1,35 @@
 # CST1510 CW2 — Earthquake data and authentication
 
-This project implements the Week 8 and Week 9 labs using the supplied earthquake example as its starting point.
+This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports login, a protected earthquake table, inclusive minimum-magnitude filtering, selected-earthquake summaries and logout. Browser registration, charts and record-management forms remain to be implemented.
 
 ## Setup and run (Windows PowerShell)
 
-Open this folder in VS Code, then run:
+Open this project folder in VS Code. With the existing virtual environment and prepared database, run:
 
 ```powershell
-python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe fetch_data.py
-.\.venv\Scripts\python.exe auth.py
+.\.venv\Scripts\python.exe -m streamlit run main.py
 ```
+
+For a fresh checkout, first install Python 3.12 and create `.venv` with that installation's `python.exe -m venv .venv`, then install the requirements above. Private accounts and databases are deliberately not included in Git.
+
+## Explicit local database setup
+
+The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. The application requires an existing database, opens it read-only and closes connections after each run. Startup, login and reruns do not import data or create tables/accounts.
+
+For an unprepared checkout, run the loader explicitly:
+
+```powershell
+.\.venv\Scripts\python.exe -B load_data.py
+```
+
+The loader backs up source data and any existing database under the ignored `DATA/backups/` folder, validates the seven-column CSV and loads it when the records table is absent. Repeated default runs preserve existing records and edits. The optional `--replace-records` flag deliberately replaces all records with the validated CSV after backup; do not use it to launch the application.
+
+Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt hashes; existing database usernames are not replaced. Source CSV/account files remain unchanged. If no account exists, the legacy `auth.py` menu can register one locally; run `load_data.py` explicitly afterward to migrate it. There is no Streamlit registration form yet.
 
 ## Week 8
 
-`fetch_data.py` requests up to 500 earthquakes of magnitude 2.5 or greater from the USGS API. It flattens JSON, selects seven columns, converts timestamps, extracts depth and drops rows without magnitude. It saves `DATA/raw.csv` without a pandas index. Requests use a timeout and report network/HTTP failures.
+`fetch_data.py` requests up to 500 earthquakes of magnitude 2.5 or greater from the USGS API. It flattens JSON, selects seven columns, converts timestamps, extracts depth and drops invalid rows. It saves `DATA/raw.csv` without a pandas index. Requests use a timeout and handle network/HTTP/JSON failures; a refresh with fewer than 50 usable records preserves the existing CSV. Run this script only when intentionally refreshing the public dataset.
 
 Columns: `time`, `place`, `mag`, `mag_type`, `depth_km`, `significance`, `tsunami`. `mag` and `depth_km` are numeric; `mag_type` is a grouping category. The dataset should contain at least 50 rows after cleaning; the live row count can change.
 
@@ -23,19 +37,19 @@ Columns: `time`, `place`, `mag`, `mag_type`, `depth_km`, `significance`, `tsunam
 
 `auth.py` provides a Register / Log in / Exit menu. Registration checks username validity, case-insensitive duplicates and a minimum password length of eight characters. bcrypt generates a random salt for each hash. Login verifies the supplied password with `checkpw`; hashes are not decrypted. Both registration and login return `(success, message)`.
 
-Accounts persist in `DATA/users.txt`, created on first registration. Only usernames and password hashes are stored. This file is ignored by Git. Unknown usernames and wrong passwords produce the same failure message. No account is supplied: register your own through the menu.
+Legacy accounts persist in `DATA/users.txt`, created on first registration. Only usernames and password hashes are stored. This file is ignored by Git. Unknown usernames and wrong passwords produce the same failure message. The Streamlit application authenticates against the SQLite users table, not directly against this legacy file.
 
-The two scripts run separately at this stage. Database and dashboard integration are later weeks.
+`app_model/` contains database, schema, authentication, session and record helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` uses their `meets_magnitude()`, `to_dict()` and `summary()` methods for the protected view. Backend record-management functions exist, but no editing interface is provided.
 
 ## Verification
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 git check-ignore -v DATA/users.txt
 ```
 
-Tests use temporary files for accounts and do not change your real user file.
+Tests use temporary files/databases and synthetic accounts; AppTest selects its database through `CST1510_DB_PATH` and restores the environment afterward. They do not use the real account or change the real DATA files. `ASSISTANCE_LOG.md` records actual automated results and distinguishes user-reported browser checks. `CW2_AUDIT.md` is the initial historical audit, not the current feature status.
 
 ## GitHub
 
-Create an empty GitHub repository named `CST1510_CW2`, then connect this local repository using its URL. Commit Week 8 files first and Week 9 files second. Upload source files and `DATA/raw.csv`, never `DATA/users.txt` or `.venv`. The teaching notebooks do not belong in this repository.
+Keep source files, tests, documentation and the public `DATA/raw.csv` in version control. Exclude private account files, databases, backups, secrets, virtual environments and local password-reset utilities. The teaching notebooks do not belong in this repository.
