@@ -850,3 +850,124 @@ and repeated `git diff --check`. The seven explicitly selected paths match their
 reviewed working content after Git's line-ending normalization. Whitespace and
 credential-pattern scans found no issues. No unrelated staged work or private
 data was included; the local commit uses the existing configured Git identity.
+
+## Protected Dashboard and charts - 6 December 2026
+
+Starting checkpoint: `21dd69fa10a884affee6fa74ca3fe9366c9266e7`. The working tree
+and index were clean. The user confirmed that the **browser add-edit-delete
+sequence worked for a practice record**. This is user-reported manual
+verification, not a check independently performed or observed by the assistant.
+It supersedes the earlier pending CRUD note. Dashboard browser verification
+remains pending until the user performs it.
+
+The assistant added `app_view/dashboard.py` and
+`tests/test_streamlit_dashboard.py`, added Dashboard to main.py's existing
+protected selector, and updated README and this log. These are the five scoped
+files. Explore earthquakes remains the default; the existing management,
+authentication, registration and logout implementations were preserved. No
+backend, dependency or existing test/assertion was changed.
+
+Dashboard implementation:
+
+- require_login() executes before loading or displaying Dashboard data. The
+  existing protected welcome/logout controls remain available above the view.
+- Each run resolves database_path(), requires the existing database file and
+  opens its URI with mode=ro, uri=True and timeout=10. contextlib.closing covers
+  success and failure; the connection is closed before calculations/rendering.
+  Missing records tables receive a setup error rather than an empty result.
+- get_earthquakes(conn) validates and returns current stored records. The
+  dashboard_minimum_magnitude widget defaults to 2.5 with step 0.1 and no
+  data-dependent bounds. Filtering calls Earthquake.meets_magnitude(); equality
+  is included. A seven-column table built from filtered to_dict() results is the
+  single input to all metrics and charts.
+- Earthquakes shown is the filtered count; Largest magnitude is pandas max;
+  Median depth (km) is pandas median. Total stored object count is shown
+  separately. No-match and empty cases use count zero and dashes for unavailable
+  values, with no charts. Database/validation failures instead show errors and
+  do not display misleading zero metrics or silently skip invalid records.
+- magnitude_distribution(table) groups each magnitude by math.floor into a
+  lower-inclusive, upper-exclusive unit band [n, n+1). It counts occupied bands
+  and sorts their integer lower edges. st.bar_chart(sort=False) preserves this
+  numerical order instead of sorting the labels alphabetically. Exact minima,
+  maxima, boundaries, negative values and identical magnitudes are included once.
+- The scatter input is the same table's depth_km and mag columns renamed to
+  Depth (km) and Magnitude. st.scatter_chart uses those explicit x/y fields.
+  Duplicate coordinate pairs are retained as separate observations; points can
+  overlap visually. Both charts have visible titles and explicit axis labels.
+- The interface explains that charts describe records stored in this application
+  and include saved edits. Ordinary reruns read fresh data without caches, API
+  fetching, CSV import, migration, initialization or writes. Source CSV/private
+  account files and the backend's validation behavior are preserved.
+
+The installed Streamlit 1.68.0 chart/metric signatures and official
+[bar-chart](https://docs.streamlit.io/develop/api-reference/charts/st.bar_chart)
+and [scatter-chart](https://docs.streamlit.io/develop/api-reference/charts/st.scatter_chart)
+documentation were checked. Small isolated synthetic AppTest probes identified
+the installed vega_lite_chart element/protobuf format and verified preserved
+band order and duplicate scatter rows. Tests inspect the actual serialized Arrow
+datasets and chart encoding produced by the real Streamlit chart functions.
+
+The 17 focused tests comprise one numerical helper test and 16 unittest/AppTest
+methods using synthetic accounts and temporary databases selected through
+CST1510_DB_PATH, restoring the environment afterward. Coverage includes:
+
+- Logged-out entry-point and direct-view access cannot load or display data;
+  logout removes metrics/charts and blocks subsequent adapter calls.
+- Metrics match independently calculated Python max and statistics.median
+  results. Exact thresholds and values outside the dataset range affect all
+  metrics and both chart inputs consistently.
+- Histogram labels/counts, numerical order, sum of counts and adjacent floating
+  point values around band edges are checked. Negative, minimum, maximum and
+  two-digit bands are covered. The helper leaves its input table unchanged.
+- Actual scatter payloads contain the expected depth/magnitude pairs, including
+  duplicate coordinates, and chart specifications contain the expected axes.
+- Empty data, no matches, restoration after no matches, a single record and
+  identical magnitudes have correct metrics and chart presence/counts.
+- Saved backend add/edit/delete operations appear on an ordinary Dashboard
+  rerun. A real temporary-database management-form edit also appears after
+  switching back to Dashboard.
+- Missing files/directories are not created. Corrupt databases, missing tables,
+  invalid schemas, denied reads and connection failures are distinct errors.
+  An invalid record below the filter threshold still causes validation failure.
+- Read-only enforcement and actual closure are checked on normal runs and
+  query/validation failures. Test-only check_same_thread=False permits closure
+  assertions from the unittest thread. Dashboard interactions preserve complete
+  temporary database bytes, including stored account data.
+
+Focused verification:
+`.\.venv\Scripts\python.exe -B -m unittest tests.test_streamlit_dashboard -v`
+passed **17 tests, 0 failed, 0 errors, 0 skipped**, in 9.741 seconds; exit 0.
+The output-filtering subprocess wrapper preserved the actual exit code and
+confirmed all real DATA files were byte-for-byte unchanged. No real account or
+real-data management action was used for these tests.
+
+The complete suite was then run once after implementation:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+Result: **123 passed, 0 failed, 0 errors, 0 skipped**, in 48.585 seconds; exit 0.
+This includes all 106 existing tests unchanged and 17 new Dashboard tests. The
+output-filtering wrapper propagated the real exit code and confirmed all real
+DATA files and tested source/test files were byte-for-byte unchanged during the
+run. Only documentation was updated afterward to record results. No passwords
+or stored account hashes were displayed. AppTest emitted its existing bare-mode
+ScriptRunContext warnings; no uncaught application exceptions remained.
+
+`git diff --check` passed. Both new Python files were inspected and passed
+in-memory compilation, whitespace and stored-credential-pattern checks. Existing
+backend modules, dependencies, management implementation and test files are
+unchanged. The selected change set is restricted to the five scoped files.
+
+Dashboard browser verification remains pending. The assistant verified chart
+datasets/specifications through AppTest and did not independently verify visual
+browser rendering. The user's practice-record CRUD check is recorded separately
+above. The requested local commit is `Add earthquake dashboard and charts`;
+no push is part of this task.
+
+Final Dashboard review: `git diff --cached --check` passed for all five selected
+paths, including both new files, and `git diff --check` passed again. Staged
+contents match the reviewed working files after line-ending normalization;
+whitespace and credential-pattern scans found no issues. Private DATA files,
+backups, environment files and unrelated work are excluded from this checkpoint.

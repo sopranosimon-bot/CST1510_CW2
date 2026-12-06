@@ -1,4 +1,4 @@
-"""Account registration, a protected explorer and shared record management."""
+"""Account registration, a protected explorer, record management and dashboard."""
 
 import sqlite3
 from contextlib import ExitStack, closing
@@ -10,6 +10,7 @@ from app_model.db import database_path
 from app_model.records import COLUMNS, get_earthquakes, records_table_exists
 from app_model.session import init_session, require_login
 from app_model.users import login_user, register_user
+from app_view.dashboard import show_dashboard
 from app_view.manage import clear_management_state, show_management
 
 
@@ -173,10 +174,12 @@ def main():
         st.text(f"Welcome, {st.session_state['username']}!")
         st.success("You are logged in.")
         st.button("Log out", key="logout", on_click=logout)
-        view = st.radio("View", ["Explore earthquakes", "Manage records"],
+        view = st.radio("View", ["Explore earthquakes", "Manage records", "Dashboard"],
                         key="app_view", horizontal=True, on_change=clear_management_state)
         if view == "Manage records":
             show_management()
+        elif view == "Dashboard":
+            show_dashboard()
         else:
             show_earthquakes(connections, conn)
 

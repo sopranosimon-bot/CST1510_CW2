@@ -1,6 +1,6 @@
 # CST1510 CW2 — Earthquake data and authentication
 
-This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries. Charts remain to be implemented.
+This coursework project uses USGS earthquake data, bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management, a Dashboard and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries; the Dashboard adds metrics and charts of the stored records.
 
 ## Setup and run (Windows PowerShell)
 
@@ -15,7 +15,7 @@ For a fresh checkout, first install Python 3.12 and create `.venv` with that ins
 
 ## Explicit local database setup
 
-The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login, explorer and management reads use read-only connections. Only submitted registration or management forms open separate, short-lived writable connections in existing-file mode. Connections are closed on success and failure. Startup and ordinary reruns do not import data or create accounts, tables or databases.
+The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login, explorer, management and Dashboard reads use read-only connections. Only submitted registration or management forms open separate, short-lived writable connections in existing-file mode. Connections are closed on success and failure. Startup and ordinary reruns do not import data or create accounts, tables or databases.
 
 For an unprepared checkout, run the loader explicitly:
 
@@ -29,7 +29,7 @@ Existing valid `DATA/users.txt` accounts are migrated with their original bcrypt
 
 ## Protected record management
 
-After login, **Explore earthquakes** is the default view. Select **Manage records** to add, edit or delete earthquakes. Logout remains available in both views, including when data loading fails. For this local coursework application, every authenticated account can manage the shared dataset. There are no record ownership or role-based restrictions.
+After login, **Explore earthquakes** is the default view. Select **Manage records** to add, edit or delete earthquakes. Logout remains available in all views, including when data loading fails. For this local coursework application, every authenticated account can manage the shared dataset. There are no record ownership or role-based restrictions.
 
 - **Add record:** enter all seven fields. Time accepts a date/time such as `2026-01-01 12:00:00` and is normalized to UTC. Place and magnitude type must contain text; magnitude/depth must be finite numbers, significance a non-negative integer and tsunami either 0 or 1. Explicit submission calls `add_record()` and displays the new database ID. An empty records table still permits adding.
 - **Edit one field:** choose an actual database ID and one permitted column outside the edit form. The current value is displayed and the replacement starts with that value. The model validates the replacement text and converts numeric fields. Submission calls `update_record()` once for that field and ID; changing the record or field discards the previous edit draft.
@@ -37,7 +37,23 @@ After login, **Explore earthquakes** is the default view. Select **Manage record
 
 IDs come from `get_all_records()`'s `row_id`, including gaps; duplicate places remain separately selectable. They never come from table positions or the seven-field Earthquake export. Every write handler rechecks authentication and uses a fresh `mode=rw` connection to the existing database. The backend retains validation and transaction control. Successful writes refresh the displayed data; zero affected rows report a missing/stale record. Neither ordinary reruns nor opening a view performs a mutation. Management changes only the configured database; source CSV and legacy account files are not rewritten.
 
-Management has automated AppTest coverage. **Manual browser create/update/delete verification is pending.**
+Management has automated AppTest coverage. On 6 December 2026, the user reported that the browser add-edit-delete sequence worked for a practice record. This is recorded as user-reported manual verification, separately from automated checks.
+
+## Protected Dashboard
+
+Select **Dashboard** after logging in. It reads the current stored earthquake records through `get_earthquakes()` on every run, including saved management changes. Its charts describe this application's stored dataset. Opening the Dashboard or changing its filter does not fetch API data, import CSVs, migrate accounts or write to the database.
+
+The Dashboard's **Minimum magnitude** input defaults to 2.5, changes in steps of 0.1 and uses the inclusive `Earthquake.meets_magnitude()` comparison. A single analysis table, built from the filtered objects' `to_dict()` results, supplies all three metrics and both charts. Total stored record count is shown separately for context.
+
+- **Earthquakes shown:** number of filtered records.
+- **Largest magnitude:** maximum magnitude in that subset.
+- **Median depth (km):** median depth in that subset, averaging the middle two depths when the count is even.
+- **Magnitude distribution:** counts in occupied one-unit bands such as `2 <= M < 3`, sorted by their numerical lower edge. Lower edges are included and upper edges excluded, so every filtered record appears once, including exact boundaries and the maximum. A single record or identical magnitudes produces one occupied band.
+- **Depth versus magnitude:** one point per filtered record, with depth in kilometres on the x-axis and magnitude on the y-axis. Records with identical coordinates remain separate observations, though their plotted points overlap.
+
+Empty datasets and filters with no matches display zero, dashes for unavailable maximum/median values, and no charts. Database/schema/validation failures instead display errors; invalid rows are not silently discarded. The connection closes before calculations and chart rendering. No data or connection is cached in session state.
+
+**Dashboard browser verification remains pending.** Automated tests inspect numerical results and serialized chart data/axes through AppTest; they do not replace the user's visual browser check.
 
 ## Week 8
 
