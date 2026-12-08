@@ -2,7 +2,7 @@
 
 This coursework project studies USGS catalogue earthquakes in the Turkey–Syria region during February 2023 UTC, with magnitude at least 4.0. The 6 December 2026 import contains 458 earthquakes. It uses bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management, a Dashboard and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries; the Dashboard adds metrics and charts of the stored records, including saved edits.
 
-Normal local use starts `main.py`. The separate `cloud_demo.py` entrypoint offers an anonymous, read-only public demo and initializes its own isolated database from the committed public study. See **Community Cloud demo readiness** below before choosing a deployment entrypoint.
+Normal local use starts `main.py`. The separate `cloud_demo.py` entrypoint offers an anonymous, read-only public demo and initializes its own isolated database from the committed public study. See **Community Cloud public demo** below for the live URL and the separate demo setup.
 
 ## Setup and run (Windows PowerShell)
 
@@ -170,9 +170,11 @@ The subsequent demo-readiness change passed **57 focused tests in 17.606 seconds
 
 An automated localhost server check used a temporary copy of public source files and the committed study, with no private database, account file or secrets. Initial startup created 458 records and zero accounts. A later server start preserved the database bytes; Explorer and Dashboard passed **4.0 → 8.0 → 4.0**, selected-event summary, metrics **458 / 7.8 / 10.0 km**, both charts and absence of account/write controls. The console had no traceback/new warning and each verification server was stopped. This was not a browser observation or Community Cloud deployment. Static type checking could not run because the temporary `ty` tool installation failed with package-index connection resets; no dependency was added to the application.
 
-## Community Cloud demo readiness
+## Community Cloud public demo
 
-**Proposed public entrypoint: `cloud_demo.py`, using Python 3.12 and the existing `requirements.txt`.** Community Cloud [runs the selected Streamlit entrypoint from the repository root](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization). Select this file explicitly for a public demo. No secret, API key, real account, USGS fetch or separate loader command is needed. After the dependency setup above, a local preview uses:
+**Live demo: [CST1510 Earthquake Explorer](https://cst1510-earthquake-explorer.streamlit.app/).** On 8 December 2026, the user supplied this verified public deployment URL and reported successful live Dashboard checks. This is user-reported manual verification, recorded in `ASSISTANCE_LOG.md`; the assistant did not independently observe those live checks.
+
+**Public demo entrypoint: `cloud_demo.py`, using Python 3.12 and the existing `requirements.txt`.** Community Cloud [runs the selected Streamlit entrypoint from the repository root](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization). Select this file explicitly for a public demo. No secret, API key, real account, USGS fetch or separate loader command is needed. After the dependency setup above, a local preview uses:
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run cloud_demo.py
@@ -182,7 +184,7 @@ The entrypoint itself selects demo mode. There is no browser, session, query-str
 
 `app_model/demo.py` always uses the ignored `.cloud_demo/app.db` inside its project checkout. It ignores `CST1510_DB_PATH`, rejects redirected demo paths and never calls account migration or the local backup/replacement workflow. If and only if that demo file is absent, it validates the committed CSV and manifest with `read_study_candidate()`, uses the existing `create_user_table()` and `load_csv()` on a temporary database, checks the resulting rows and integrity, and publishes the completed file without overwriting an existing target. The users table is empty. Concurrent first visits can prepare separate temporary files but only one complete file is published. Failed builds cannot become the live database; a process killed during a build can leave an ignored temporary file.
 
-Later runs open the demo database read-only. An existing database, including an intentionally empty records table, is never reseeded or reset. A corrupt, unexpected or account-containing file produces an error and is preserved for maintainer investigation. If the demo database disappears, the next visit recreates only the saved public study. Publication uses an exclusive hard link within the demo directory; a filesystem that cannot support this operation fails safely without replacing a database. Windows startup/restart is verified; the actual Community Cloud runtime still needs a deployment check when deployment is authorized.
+Later runs open the demo database read-only. An existing database, including an intentionally empty records table, is never reseeded or reset. A corrupt, unexpected or account-containing file produces an error and is preserved for maintainer investigation. If the demo database disappears, the next visit recreates only the saved public study. Publication uses an exclusive hard link within the demo directory; a filesystem that cannot support this operation fails safely without replacing a database. Windows startup/restart has automated verification; the successful live Dashboard checks above are user-reported. They do not establish durable storage or verify recovery after loss of the cloud filesystem.
 
 ### Public access and storage limitations
 
@@ -190,7 +192,7 @@ The local account model lets every registered user alter the shared dataset. It 
 
 The demo prominently warns that its storage is temporary and may disappear on restart, and that any demo accounts or edits would also be temporary. Accounts and edits are disabled in this public version. Community Cloud [does not guarantee persistence of local files](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data); a restart does not necessarily erase them, but Git can recover only the initial public study.
 
-This change is suitable for a **read-only public demonstration**, subject to checking the selected entrypoint and bootstrap on the actual host. It is not a durable account/record service or a comprehensive security audit. Public availability and resource-abuse protection have not been load-tested. Durable accounts and edits remain separate work: persistent database storage, recovery/backups, account security and per-user/role authorization with abuse controls are needed before public writes can be enabled. No external service was configured, no money was spent, and this change has not been deployed.
+The live application is a **read-only public demonstration**. It is not a durable account/record service or a comprehensive security audit. Public availability and resource-abuse protection have not been load-tested. Durable accounts and edits remain separate work: persistent database storage, recovery/backups, account security and per-user/role authorization with abuse controls are needed before public writes can be enabled. The final stopping checkpoint updates documentation only; the assistant did not rerun deployment, change application code or alter private data.
 
 ## GitHub
 

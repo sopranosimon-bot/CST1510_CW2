@@ -1601,3 +1601,32 @@ authorized for this commit. The final commit SHA and post-push remote comparison
 are reported in the assistant's completion message. Actual Community Cloud
 startup, filesystem compatibility and durable storage remain unverified; no
 deployment or public account/write capability is enabled by this push.
+
+## Final public-demo stopping checkpoint - 8 December 2026
+
+The user supplied the verified public deployment URL:
+[CST1510 Earthquake Explorer](https://cst1510-earthquake-explorer.streamlit.app/)
+and reported successful live Dashboard checks. This is **user-reported manual
+verification**. The assistant did not independently observe or repeat those
+live checks. No individual live-check steps or metric values were supplied in
+this confirmation, so the earlier local browser and automated test results
+remain separate evidence.
+
+At the user's request, the assistant added the public URL and its verification
+status to README, updated its outdated deployment-status wording, and recorded
+this stopping checkpoint. The starting worktree was clean at
+`ef15f7ac1aaf3b69d48acabb01a06af568afee3a` (the previously pushed read-only demo).
+Only `README.md` and `ASSISTANCE_LOG.md` are included in this documentation change.
+
+The existing automated evidence remains **186 complete-suite tests passed** and
+**57 focused tests passed**, with successful local startup/restart checks. No
+tests or deployment were rerun for this documentation-only checkpoint. No
+application code, accounts, private data or public dataset files were changed.
+Temporary cloud storage and disabled public registration/CRUD remain as
+documented; successful live Dashboard checks do not establish durable storage.
+
+The user authorized a reviewed documentation commit and a normal push to
+`origin/main`, without force-pushing. The final commit SHA, push outcome,
+local/remote SHA comparison and clean-worktree result are reported in the
+assistant's completion message. All assistance in this checkpoint was limited
+to documentation, read-only verification and the authorized Git operations.
