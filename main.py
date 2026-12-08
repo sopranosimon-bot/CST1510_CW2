@@ -6,12 +6,12 @@ from contextlib import ExitStack, closing
 import pandas as pd
 import streamlit as st
 
-from app_model.analysis import EarthquakeAnalysis
 from app_model.db import database_path
-from app_model.records import COLUMNS, get_earthquakes, records_table_exists
+from app_model.records import get_earthquakes, records_table_exists
 from app_model.session import init_session, require_login
 from app_model.users import login_user, register_user
 from app_view.dashboard import show_dashboard
+from app_view.explore import render_earthquakes
 from app_view.manage import clear_management_state, show_management
 
 
@@ -116,35 +116,7 @@ def show_earthquakes(connections, conn=None):
         st.error("Some earthquake records are invalid. Check the data and try again.")
         return
 
-    threshold = st.number_input("Minimum magnitude", value=2.5, step=0.1)
-    if threshold is None:
-        st.info("Enter a minimum magnitude to filter earthquakes.")
-        return
-    analysis = EarthquakeAnalysis(earthquakes)
-    filtered_analysis = analysis.filter_magnitude(threshold)
-    filtered = filtered_analysis.earthquakes
-    st.caption(f"Showing {len(filtered)} of {len(earthquakes)} earthquakes")
-
-    if not earthquakes:
-        st.info("No earthquake records are available.")
-        return
-    if not filtered:
-        st.info("No earthquakes meet the selected threshold.")
-        return
-
-    table = pd.DataFrame(filtered_analysis.to_records(), columns=COLUMNS)
-    st.dataframe(table, hide_index=True)
-
-    # No fixed key: changed option labels reset selection to a current option.
-    selected = st.selectbox(
-        "Select an earthquake",
-        options=range(len(filtered)),
-        format_func=lambda index: (
-            f"{index + 1} | {filtered[index].time} | {filtered[index].place}"
-        ),
-    )
-    if selected is not None:
-        st.text(filtered[selected].summary())
+    render_earthquakes(earthquakes)
 
 
 def main():

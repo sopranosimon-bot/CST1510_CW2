@@ -2,6 +2,8 @@
 
 This coursework project studies USGS catalogue earthquakes in the Turkey–Syria region during February 2023 UTC, with magnitude at least 4.0. The 6 December 2026 import contains 458 earthquakes. It uses bcrypt authentication and SQLite. The Streamlit application supports account registration, login, a protected earthquake explorer, shared record management, a Dashboard and logout. The explorer includes a table, inclusive minimum-magnitude filtering and selected-earthquake summaries; the Dashboard adds metrics and charts of the stored records, including saved edits.
 
+Normal local use starts `main.py`. The separate `cloud_demo.py` entrypoint offers an anonymous, read-only public demo and initializes its own isolated database from the committed public study. See **Community Cloud demo readiness** below before choosing a deployment entrypoint.
+
 ## Setup and run (Windows PowerShell)
 
 Open this project folder in VS Code. With the existing virtual environment and prepared database, run:
@@ -31,7 +33,7 @@ The default loader imports the committed CSV without contacting USGS. A missing 
 
 ## Explicit local database setup
 
-The default database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login, explorer, management and Dashboard reads use read-only connections. Only submitted registration or management forms open separate, short-lived writable connections in existing-file mode. Connections are closed on success and failure. Startup and ordinary reruns do not import data or create accounts, tables or databases.
+The default local database is `DATA/app.db`; `CST1510_DB_PATH` can select another path. Login, explorer, management and Dashboard reads use read-only connections. Only submitted registration or management forms open separate, short-lived writable connections in existing-file mode. Connections are closed on success and failure. Normal local `main.py` startup and ordinary reruns do not import data or create accounts, tables or databases.
 
 For an unprepared checkout, run the loader explicitly:
 
@@ -135,7 +137,7 @@ Recovery restores the previous dataset using SQLite's backup API and file replac
 
 Legacy accounts persist in `DATA/users.txt`, created on first registration. Only usernames and password hashes are stored. This file is ignored by Git. Unknown usernames and wrong passwords produce the same failure message. The Streamlit application authenticates against the SQLite users table, not directly against this legacy file.
 
-`app_model/` contains database, schema, authentication, session, record and collection-analysis helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` uses `EarthquakeAnalysis` for explorer filtering and export, and each selected event's `summary()` for its description. `app_view/manage.py` uses the separate DataFrame/row_id API and existing mutation helpers for management.
+`app_model/` contains database, schema, authentication, session, record, collection-analysis and isolated demo-startup helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` supplies protected reads to `app_view/explore.py`, which uses `EarthquakeAnalysis` for filtering and export, and each selected event's `summary()` for its description. `app_view/manage.py` uses the separate DataFrame/row_id API and existing mutation helpers for management.
 
 ## Object-oriented collection analysis
 
@@ -145,7 +147,7 @@ Legacy accounts persist in `DATA/users.txt`, created on first registration. Only
 - `to_records()` calls each event's `to_dict()`, producing fresh dictionaries with exactly the seven earthquake fields. It does not export database IDs.
 - `statistics()` returns `count`, `max_magnitude` and `median_depth_km`. It uses Python's standard-library median, including the average of the two middle depths for an even count. Empty collections return `0`, `None` and `None`; the Dashboard displays zero and dashes, while valid zero measurements display as numbers.
 
-`show_dashboard()` in `app_view/dashboard.py` constructs the analysis after reading fresh objects and closing its database connection. It uses the filtered object's statistics for metrics and records for the existing charts. `show_earthquakes()` in `main.py` constructs and filters the same class for its table, then uses the filtered event objects for selection and summaries. Database access and validation stay in the existing helpers and view code; the analysis class has no database, Streamlit or pandas dependency. Authentication, logout and management's real row IDs keep their existing paths.
+`show_dashboard()` in `app_view/dashboard.py` reads fresh objects, closes its database connection, then calls `render_dashboard_data()`, which constructs the analysis. It uses the filtered object's statistics for metrics and records for the existing charts. `show_earthquakes()` in `main.py` passes its protected read to `render_earthquakes()` in `app_view/explore.py`; that renderer constructs and filters the same class for its table, selection and summaries. The public demo reuses these rendering functions with its own public records and never grants a local authenticated session. Database access and validation stay outside the analysis class, which has no database, Streamlit or pandas dependency. Authentication, logout and management's real row IDs keep their existing local paths.
 
 ## Verification
 
@@ -162,15 +164,33 @@ A separate fresh-checkout verification on 8 December tested exact committed revi
 
 All **12 automated smoke checks** passed: registration/login and protected access, Explorer/selected summary, Dashboard metrics and both chart payloads, **4.0 → 8.0 → 4.0** in both views, one add/edit/delete cycle restoring the original **458** rows and IDs, and logout. The automated Dashboard median was **10.0 km**. A separate localhost server health/login-page check passed and the server was stopped. The existing complete suite ran **once** in the new environment: **166 passed in 38.562 seconds**, zero failures/errors/skips. All 11 original DATA files remained byte-for-byte unchanged. These results do not constitute a Community Cloud deployment test.
 
-Tested versions: **Python 3.12.10**, pip **25.0.1**, Streamlit **1.68.0**, pandas **2.3.3**, requests **2.34.2**, bcrypt **5.1.0**; principal transitive packages were NumPy **2.5.5**, Altair **6.4.0** and PyArrow **26.0.1**. No application, dependency or test correction was needed. Subsequent changes document the results and collect the existing setup steps above; application/test source and requirements remain identical to the tested revision.
+Fresh-checkout versions: **Python 3.12.10**, pip **25.0.1**, Streamlit **1.68.0**, pandas **2.3.3**, requests **2.34.2**, bcrypt **5.1.0**; principal transitive packages were NumPy **2.5.5**, Altair **6.4.0** and PyArrow **26.0.1**. No application, dependency or test correction was needed in that earlier batch. Its final documentation commit was `533a721ae44355e1d208be11d5b77dc807662fec`; the demo changes below were made afterward.
 
-## Community Cloud deployment status
+The subsequent demo-readiness change passed **57 focused tests in 17.606 seconds**, then **186 complete-suite tests in 42.879 seconds**, with zero failures, errors or skips. All 166 previous tests remain; 20 new tests cover isolated initialization, concurrent starts, reruns/restarts, missing/corrupt seed data, failed publication, protection of local files, read-only access and public UI restrictions. Tests use disposable fixtures, with one public-snapshot test copying only the committed CSV/manifest into a temporary directory. All 11 real DATA files were unchanged. The current local environment was Python **3.12.10**, Streamlit **1.68.0**, pandas **2.3.3**, requests **2.34.2**, bcrypt **5.0.0**; requirements were not changed.
 
-An initially absent database remains a deployment blocker. Community Cloud [runs the selected Streamlit entrypoint from the repository root](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization). It will not automatically run this project's separate `load_data.py` command. `DATA/app.db` is excluded from Git, and `main.py` deliberately does not create databases or tables. The fresh-install preflight confirmed that registration and login report the missing database without creating it.
+An automated localhost server check used a temporary copy of public source files and the committed study, with no private database, account file or secrets. Initial startup created 458 records and zero accounts. A later server start preserved the database bytes; Explorer and Dashboard passed **4.0 → 8.0 → 4.0**, selected-event summary, metrics **458 / 7.8 / 10.0 km**, both charts and absence of account/write controls. The console had no traceback/new warning and each verification server was stopped. This was not a browser observation or Community Cloud deployment. Static type checking could not run because the temporary `ty` tool installation failed with package-index connection resets; no dependency was added to the application.
 
-A future deployment needs an explicit initialization step **inside the cloud runtime, before the application uses the database**, using the default loader and committed CSV. For example, a separately designed deployment entrypoint could initialize a new database once, preserve existing data on later runs, then start the protected application. That bootstrap has not been implemented or deployed in this batch. The `--study` command is not a substitute: it downloads a new snapshot and requires an existing database.
+## Community Cloud demo readiness
 
-Community Cloud also [does not guarantee persistence of local files](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data). Recreating the initial study from Git would not recover newly registered accounts or saved CRUD edits. A durable storage plan is therefore still needed if those changes must survive loss of the cloud instance's local files. Local Windows setup has been verified; Community Cloud initialization and persistence remain separate work.
+**Proposed public entrypoint: `cloud_demo.py`, using Python 3.12 and the existing `requirements.txt`.** Community Cloud [runs the selected Streamlit entrypoint from the repository root](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization). Select this file explicitly for a public demo. No secret, API key, real account, USGS fetch or separate loader command is needed. After the dependency setup above, a local preview uses:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run cloud_demo.py
+```
+
+The entrypoint itself selects demo mode. There is no browser, session, query-string or environment switch into local mode. `main.py` remains the authenticated local coursework application, with its existing explicit setup and shared CRUD behaviour. It is not the proposed public entrypoint.
+
+`app_model/demo.py` always uses the ignored `.cloud_demo/app.db` inside its project checkout. It ignores `CST1510_DB_PATH`, rejects redirected demo paths and never calls account migration or the local backup/replacement workflow. If and only if that demo file is absent, it validates the committed CSV and manifest with `read_study_candidate()`, uses the existing `create_user_table()` and `load_csv()` on a temporary database, checks the resulting rows and integrity, and publishes the completed file without overwriting an existing target. The users table is empty. Concurrent first visits can prepare separate temporary files but only one complete file is published. Failed builds cannot become the live database; a process killed during a build can leave an ignored temporary file.
+
+Later runs open the demo database read-only. An existing database, including an intentionally empty records table, is never reseeded or reset. A corrupt, unexpected or account-containing file produces an error and is preserved for maintainer investigation. If the demo database disappears, the next visit recreates only the saved public study. Publication uses an exclusive hard link within the demo directory; a filesystem that cannot support this operation fails safely without replacing a database. Windows startup/restart is verified; the actual Community Cloud runtime still needs a deployment check when deployment is authorized.
+
+### Public access and storage limitations
+
+The local account model lets every registered user alter the shared dataset. It has no record ownership or authorization roles enforced for CRUD, and no application login/registration rate limiting or account verification. Enabling those forms publicly would expose unrestricted shared writes. The public demo therefore has **no registration, login or management controls or callbacks**. Visitors can only explore and filter the public records; forged local session values and URL parameters cannot enable a write path. Local authentication and all local write-handler checks are retained.
+
+The demo prominently warns that its storage is temporary and may disappear on restart, and that any demo accounts or edits would also be temporary. Accounts and edits are disabled in this public version. Community Cloud [does not guarantee persistence of local files](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data); a restart does not necessarily erase them, but Git can recover only the initial public study.
+
+This change is suitable for a **read-only public demonstration**, subject to checking the selected entrypoint and bootstrap on the actual host. It is not a durable account/record service or a comprehensive security audit. Public availability and resource-abuse protection have not been load-tested. Durable accounts and edits remain separate work: persistent database storage, recovery/backups, account security and per-user/role authorization with abuse controls are needed before public writes can be enabled. No external service was configured, no money was spent, and this change has not been deployed.
 
 ## GitHub
 

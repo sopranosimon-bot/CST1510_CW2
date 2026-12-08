@@ -1414,3 +1414,190 @@ subsequent runs. No bootstrap was added in this batch. Official [local storage
 guidance](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data)
 also says local-file persistence is not guaranteed; durable storage is needed
 if registered accounts and saved edits must survive loss of those files.
+
+## Safe cloud-demo readiness - 8 December 2026
+
+The user requested deployment readiness only: preserve the verified local app,
+initialize an isolated demo from committed public files when absent, assess
+public registration/shared CRUD, add temporary-data tests and document storage
+limitations. The user explicitly prohibited deployment, spending and automatic
+pushing. The assistant inspected the existing entrypoint, database/schema/loader,
+authentication/session and management code, requirements, README and tests, and
+used the developing-with-streamlit skill. No applicable AGENTS.md was found.
+The starting worktree was clean at local/remote checkpoint
+`533a721ae44355e1d208be11d5b77dc807662fec`. All 11 original DATA files were hashed
+before work. The earlier 166-test fresh-checkout result remains historical;
+the current results are recorded below.
+
+Security assessment: local registration creates ordinary accounts, but every
+authenticated account can edit/delete the shared study. CRUD does not enforce
+record ownership or authorization roles; login/registration have no application
+rate limiting or account verification. Publicly enabling those controls would
+permit unrestricted shared writes. The assistant therefore implemented a
+separate anonymous, read-only demo. No real account, password, API key or paid
+service was used in its verification.
+
+Implementation authored with AI assistance:
+
+- `cloud_demo.py` is the proposed public Streamlit entrypoint. It shows only
+  Explorer and Dashboard, with a prominent warning that demo storage, accounts
+  and edits would be temporary and may disappear on restart. Registration and
+  edits are explicitly disabled; there are no account forms, management
+  callbacks or local-mode switches, and no authenticated session is granted.
+- `app_model/demo.py` fixes its database at `.cloud_demo/app.db` in the checkout,
+  ignores `CST1510_DB_PATH` and refuses redirected paths. Only an absent demo file
+  triggers `read_study_candidate()` validation of the committed CSV/manifest,
+  existing `create_user_table()` with zero accounts, and existing `load_csv()`
+  on a private temporary database. Row equality and SQLite integrity are checked
+  before an exclusive hard link publishes the complete file. Concurrent starts
+  cannot overwrite the first published database. The code never invokes legacy
+  account migration, backup, USGS retrieval or local dataset replacement.
+- Existing demo files are opened read-only, checked for the demo marker,
+  records schema, empty users table and integrity. Corrupt/unexpected files are
+  reported without reset. Existing records and intentional empty tables survive
+  reruns; losing the demo file recreates only the public seed. Failure before
+  publication leaves no live partial file. A killed build can leave an ignored
+  temporary file. Hard-link support is required; unsupported publication fails
+  safely. This is not a durable-storage guarantee.
+- `app_view/explore.py` extracts the existing explorer rendering and adds a
+  descriptive dataframe alternative text. `app_view/dashboard.py` separates
+  its existing rendering into `render_dashboard_data()`. Local `main.py` retains
+  its login guard, database reads and error handling, and calls the explorer
+  renderer. The demo calls the same rendering functions with public objects.
+  Inclusive filtering, event summaries, all seven fields, metrics and chart
+  definitions are retained. Local registration, session/logout and CRUD using
+  actual database row IDs are unchanged.
+- `.gitignore` excludes `.cloud_demo/`; `app_model/records.py` changes only the
+  loader docstring to explain its new use on an unpublished demo database.
+  Requirements and existing test files are unchanged. README explains the two
+  entrypoints, initial setup, security decision and remaining persistence gap.
+
+The assistant added `tests/test_demo.py` (14 checks) and
+`tests/test_streamlit_demo.py` (6 checks). Small disposable fixtures contain
+magnitudes 4, 5 and 7 and depths 2, 8 and 20, giving count 3, maximum 7 and median
+8. Fixtures protect a synthetic local database/private-file sentinel and make
+network, migration and account/write callbacks raise if the demo invokes them.
+Coverage includes absent startup, concurrent first visits, repeated reads and
+closed read-only connections, restart preservation, loss/recreation, corrupt or
+redirected database files, missing/tampered public files, source changes during
+loading, publication failure and account-containing files. AppTest verifies the
+warning, seven fields, summaries, metrics/charts and **4.0 → 8.0 → 4.0**, independent
+sessions, continued local login protection and rejection of forged local-mode
+session/query values. One test copies only the real public CSV/manifest into a
+temporary fixture and verifies all 458 records and their range; it never imports
+into the original database.
+
+Actual commands and automated results in the existing local environment:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest tests.test_demo tests.test_streamlit_demo tests.test_streamlit_earthquakes tests.test_streamlit_dashboard -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+- Focused suite: **57 passed in 17.606 seconds**, exit 0.
+- Complete suite: **186 passed in 42.879 seconds**, exit 0; **0 failures,
+  0 errors, 0 skips**. All 166 previous tests remain, plus 20 new tests.
+- Complete suite ran once after integration. Source/tests did not change during
+  or after that run; subsequent project edits only document results. The existing
+  AppTest bare-mode `ScriptRunContext` warning is not a test failure.
+- Versions actually used: **Python 3.12.10**, **Streamlit 1.68.0**, **pandas 2.3.3**,
+  **requests 2.34.2**, **bcrypt 5.0.0**. This existing environment differs from the
+  earlier fresh-checkout environment's bcrypt 5.1.0. No dependency was changed.
+
+A separate automated runtime check copied public source and only
+`DATA/raw.csv`/`DATA/dataset_manifest.json` into an OS temporary directory, with
+isolated process profile/temp paths. It copied no database, private account
+file, environment or secrets. The process deliberately received a
+`CST1510_DB_PATH` pointing to a synthetic sentinel, which was ignored and left
+unchanged. Using the existing environment's interpreter from that public copy,
+the final runtime command was:
+
+```powershell
+python.exe -B -m streamlit run cloud_demo.py --server.headless=true --server.address=127.0.0.1 --server.port=50143 --server.enableAgentApi=true
+```
+
+The agent API was enabled only for this localhost verification, not in project
+configuration. The health endpoint returned `ok`; the runtime protocol was
+fetched and inspected. Initial startup had already created a complete demo with
+**458 records and zero accounts**, without `DATA/app.db` or `users.txt` in the
+copy. A subsequent server start and interactions preserved the demo database
+bytes. Explorer and Dashboard passed **4.0 → 8.0 → 4.0**, the selected magnitude-7.8
+event summary matched, Dashboard showed **458 / 7.8 / 10.0 km** and both charts,
+and empty results removed stale data/charts. All snapshots were ready, showed
+the temporary-storage warning, and had no account or write controls. Two early
+runtime-harness assertions assumed AppTest's string metrics/chart element names;
+the inspected API instead returned numeric metrics and `bar_chart`/`scatter_chart`.
+Correcting only those temporary harness assertions produced a fully passing
+runtime check. No application change or extra complete-suite run was needed.
+Console output contained no traceback/new warning, and every verification
+server was stopped. These are automated results, not user browser observations
+or a Community Cloud deployment test.
+
+Static type checking was attempted using a separate disposable tool environment.
+Installation of `ty` failed with package-index connection resets, including a
+direct PyPI retry, so no static type-check result is claimed. All changed Python
+files parsed successfully. Diff review, `git diff --check`, and explicit whitespace
+checks including new files passed. The public runtime copy matched the tested
+source. SHA-256 comparisons confirmed **all 11 original DATA files unchanged**,
+including the 458-record database, CSV, manifest, private account file, backups
+and candidates. No database, account, environment, secret or temporary runtime
+artifact is part of the change. Git's repository ownership check was handled
+with a per-command `safe.directory` value, without changing global Git settings.
+
+Readiness conclusion: this is suitable for a public **read-only** demonstration
+using `cloud_demo.py`, subject to validating startup on the actual Community
+Cloud host after deployment is authorized. `main.py` is still for local use.
+The absent-database bootstrap is implemented; durable cloud account/record
+storage is not. Community Cloud [does not guarantee local-file persistence](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data).
+Persistent storage, backups/recovery, stronger account controls, write
+authorization and abuse controls remain necessary before enabling public
+accounts or edits. This work is not a penetration test or availability/load
+assessment. No deployment, paid operation, push or new commit was performed;
+the reviewed change remains local for the user's review. No assessed report
+sections were written.
+
+## Authorized cloud-demo commit and push review - 8 December 2026
+
+The user subsequently authorized committing the verified demo with the exact
+message **Add safe read-only Streamlit cloud demo**, followed by a normal push
+to the existing `origin/main` and remote SHA verification. This supersedes the
+earlier instruction to keep the change uncommitted and unpushed. Deployment,
+creating accounts, enabling public writes and purchasing services remain outside
+the authorized work.
+
+The assistant reviewed the complete tracked diff and all five new files, plus
+the existing schema, database-path and public-study validation helpers. No
+application, dependency or test correction was needed. The demo reads only its
+fixed `.cloud_demo/app.db`, ignores the local override, never migrates private
+accounts and rejects databases containing users. Its entrypoint exposes only
+public exploration/dashboard controls. Local authentication and write handlers
+are not reachable through demo navigation or mode switches. The existing tests
+cover attempts to enable local controls through session/query values.
+
+Both `DATA/raw.csv` and `DATA/dataset_manifest.json` are tracked and match their
+committed bytes. Read-only provenance validation reconfirmed **458** records,
+UTC range **2023-02-03 11:05:09** through **2023-02-28 23:32:10**, and maximum
+magnitude **7.8**. Nine representative ignore checks passed for the demo folder,
+databases, private accounts, backups, environment secrets, Streamlit secrets and
+the virtual environment. No private database, account file, backup, environment
+or secret is tracked or included in the reviewed changes. The public runtime
+verification copy still matches the application files it exercised. All **11
+original DATA files** still match their previous SHA-256 snapshots.
+
+The assistant inspected the saved test logs: **57 focused tests passed in
+17.606 seconds** and **186 complete-suite tests passed in 42.879 seconds**, with
+no failures, errors or skips. The preceding automated startup/restart and
+filter/summary/chart results remain the runtime evidence. Tests were not rerun
+for this documentation-only follow-up. Static type checking remains unverified
+because of the earlier tool-install connection failure.
+
+README correctly distinguishes local `main.py` with explicit loader setup from
+`cloud_demo.py`, which initializes only its isolated public database. Its stale
+"not pushed" status was removed; no deployment is claimed. Before staging, both
+local HEAD and remote main were `533a721ae44355e1d208be11d5b77dc807662fec`, and the
+existing push destination was `https://github.com/sopranosimon-bot/CST1510_CW2.git`.
+Only the 11 reviewed application, test, documentation and ignore-rule files are
+authorized for this commit. The final commit SHA and post-push remote comparison
+are reported in the assistant's completion message. Actual Community Cloud
+startup, filesystem compatibility and durable storage remain unverified; no
+deployment or public account/write capability is enabled by this push.

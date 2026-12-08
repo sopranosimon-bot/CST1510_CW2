@@ -59,7 +59,8 @@ def load_csv(conn, csv_path):
 
     This has the lecturer's replacement semantics, but validates first and uses
     one DELETE/INSERT transaction instead of dropping the table with to_sql.
-    It must only be called by the explicit import command, never by app startup.
+    Use only for explicit local import or an unpublished new cloud-demo DB,
+    never to reset an existing database during an application rerun.
     """
     df = pd.read_csv(csv_path)
     if list(df.columns) != COLUMNS:

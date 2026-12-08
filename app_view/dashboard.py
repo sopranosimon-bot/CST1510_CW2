@@ -49,6 +49,11 @@ def show_dashboard():
         st.error("Some earthquake records are invalid. Check the data and try again.")
         return
 
+    render_dashboard_data(earthquakes)
+
+
+def render_dashboard_data(earthquakes):
+    """Render supplied records only; callers own access control and database reads."""
     threshold = st.number_input(
         "Minimum magnitude", value=2.5, step=0.1, key="dashboard_minimum_magnitude",
     )
