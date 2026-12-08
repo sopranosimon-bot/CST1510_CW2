@@ -6,6 +6,7 @@ from contextlib import ExitStack, closing
 import pandas as pd
 import streamlit as st
 
+from app_model.analysis import EarthquakeAnalysis
 from app_model.db import database_path
 from app_model.records import COLUMNS, get_earthquakes, records_table_exists
 from app_model.session import init_session, require_login
@@ -119,7 +120,9 @@ def show_earthquakes(connections, conn=None):
     if threshold is None:
         st.info("Enter a minimum magnitude to filter earthquakes.")
         return
-    filtered = [quake for quake in earthquakes if quake.meets_magnitude(threshold)]
+    analysis = EarthquakeAnalysis(earthquakes)
+    filtered_analysis = analysis.filter_magnitude(threshold)
+    filtered = filtered_analysis.earthquakes
     st.caption(f"Showing {len(filtered)} of {len(earthquakes)} earthquakes")
 
     if not earthquakes:
@@ -129,7 +132,7 @@ def show_earthquakes(connections, conn=None):
         st.info("No earthquakes meet the selected threshold.")
         return
 
-    table = pd.DataFrame([quake.to_dict() for quake in filtered], columns=COLUMNS)
+    table = pd.DataFrame(filtered_analysis.to_records(), columns=COLUMNS)
     st.dataframe(table, hide_index=True)
 
     # No fixed key: changed option labels reset selection to a current option.

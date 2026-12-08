@@ -106,7 +106,7 @@ class StreamlitDashboardChecks(unittest.TestCase):
             self.assertEqual(metrics["Median depth (km)"], "-")
             self.assertEqual(len(app.get("vega_lite_chart")), 0)
             return
-        # Standard-library calculations are independent of the pandas implementation.
+        # Check displayed metrics against the fixture records supplied to the view.
         self.assertEqual(float(metrics["Largest magnitude"]), max(row["mag"] for row in expected))
         self.assertEqual(float(metrics["Median depth (km)"]),
                          statistics.median(row["depth_km"] for row in expected))
@@ -235,6 +235,23 @@ class StreamlitDashboardChecks(unittest.TestCase):
         self.assert_dashboard(app, rows, total=1)
         bands = self.chart_data(app)[0][0]
         self.assertEqual(bands.to_dict("list"), {"Magnitude band": ["4 <= M < 5"], "Earthquakes": [1]})
+
+    def test_hand_checked_even_median_and_zero_metrics(self):
+        rows = [record(mag=4.2, depth_km=depth) for depth in (10.0, 2.0, 40.0, 8.0)]
+        self.replace_records(rows)
+        app = self.dashboard()
+        self.assert_dashboard(app, rows, total=4)
+        # Sorted depths 2, 8, 10, 40 have middle pair 8 and 10, giving 9.
+        self.assertEqual({item.label: item.value for item in app.metric}, {
+            "Earthquakes shown": "4", "Largest magnitude": "4.2", "Median depth (km)": "9.0",
+        })
+        zeros = [record(mag=0.0, depth_km=0.0)]
+        self.replace_records(zeros)
+        app.number_input(key="dashboard_minimum_magnitude").set_value(0.0).run()
+        self.assert_dashboard(app, zeros, total=1)
+        self.assertEqual({item.label: item.value for item in app.metric}, {
+            "Earthquakes shown": "1", "Largest magnitude": "0.0", "Median depth (km)": "0.0",
+        })
 
     def test_identical_magnitudes_and_duplicate_points_remain_separate_records(self):
         rows = [record(mag=4.2, depth_km=depth) for depth in (2.0, 9.0, 9.0)]

@@ -8,6 +8,7 @@ from contextlib import closing
 import pandas as pd
 import streamlit as st
 
+from app_model.analysis import EarthquakeAnalysis
 from app_model.db import database_path
 from app_model.records import COLUMNS, get_earthquakes, records_table_exists
 from app_model.session import require_login
@@ -54,14 +55,18 @@ def show_dashboard():
     if threshold is None:
         st.info("Enter a minimum magnitude to calculate the dashboard.")
         return
-    filtered = [quake for quake in earthquakes if quake.meets_magnitude(threshold)]
-    table = pd.DataFrame([quake.to_dict() for quake in filtered], columns=COLUMNS)
+    analysis = EarthquakeAnalysis(earthquakes)
+    filtered = analysis.filter_magnitude(threshold)
+    stats = filtered.statistics()
+    table = pd.DataFrame(filtered.to_records(), columns=COLUMNS)
 
     st.caption(f"Total stored earthquake records: {len(earthquakes)}")
     count, largest, depth = st.columns(3)
-    count.metric("Earthquakes shown", len(table))
-    largest.metric("Largest magnitude", "-" if table.empty else float(table["mag"].max()))
-    depth.metric("Median depth (km)", "-" if table.empty else float(table["depth_km"].median()))
+    count.metric("Earthquakes shown", stats["count"])
+    largest.metric("Largest magnitude", "-" if stats["max_magnitude"] is None
+                   else float(stats["max_magnitude"]))
+    depth.metric("Median depth (km)", "-" if stats["median_depth_km"] is None
+                 else float(stats["median_depth_km"]))
     if table.empty:
         st.info("No earthquake records are available." if not earthquakes
                 else "No earthquakes meet the selected threshold.")

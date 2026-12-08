@@ -1148,3 +1148,112 @@ Future explicit reproduction (after stopping Streamlit):
 ```powershell
 .\.venv\Scripts\python.exe -B load_data.py --study --streamlit-stopped
 ```
+
+## Resumed checkpoint and collection analysis - 8 December 2026
+
+The user requested checkpoint recovery first, followed by one useful integrated
+object-oriented extension if missing, tests, documentation and a reviewed local
+commit for a later browser check. Work resumed in the explicitly named folder:
+`C:\Users\lildr\OneDrive\Desktop\CST1510\Week 08 - Pulling Real Data\CST1510_CW2`.
+The assistant implemented the extension and verification described here; no
+assessed report sections were written.
+
+Recovered checkpoint, before application changes:
+
+- Read the README, applicable instruction locations, recent Git history/status
+  and latest assistance-log entries. No applicable `AGENTS.md` was found.
+- `main`, `origin/main` and `origin/HEAD` pointed to
+  `fb606ff2b9163aac84fe6244dc3f604928ebe374` (`Add validated Turkey-Syria earthquake
+  study`), with a clean working tree/index. A read-only `git ls-remote --heads
+  origin main` confirmed the remote branch at the same commit. The earlier log's
+  local-only intention was therefore distinguished from the actual remote state.
+  Git's ownership check was handled with a per-command exception for this exact
+  user-selected folder; no global Git configuration was changed.
+- The latest recorded complete suite was **154 passed, 0 failed, 0 errors,
+  0 skipped in 51.383 seconds** after study installation on 6 December, rather
+  than the older 123-test Dashboard result.
+- Revalidated the published CSV/manifest with the existing read-only
+  `read_study_candidate(DATA)` helper and network requests blocked. The manifest
+  checksum, seven columns, source events, query, IDs, pagination and reconciled
+  counts all passed. Counts before/after download, fetched, unique and exported
+  were all **458**, with **0** end-boundary exclusions. Retrieval was recorded at
+  `2026-12-06T10:58:01.960941Z`.
+- Opened the configured `DATA/app.db` using SQLite `mode=ro`. Its **458** records
+  matched the validated CSV exactly in row-ID order; schema columns matched and
+  SQLite integrity returned `ok`. CSV/database UTC range was
+  **2023-02-03 11:05:09 through 2023-02-28 23:32:10**, magnitude **4.0–7.8**.
+  Original source times in the manifest ran from
+  `2023-02-03T11:05:09.361Z` to `2023-02-28T23:32:10.728Z`.
+- Only the account count (**2**) was displayed, without real account values or
+  hashes. No recovery journal remained. Replacement was complete and consistent;
+  no live data was fetched, migrated or replaced during this task.
+- Inspected application sources, excluding tests: `Earthquake` was the only
+  application class. There was no equivalent integrated collection-analysis class.
+
+Implementation:
+
+- Added `EarthquakeAnalysis` in `app_model/analysis.py`. Its constructor stores
+  `list(earthquakes)`: an independent collection retaining the supplied event
+  objects. It does not deep-copy events or open a database.
+- `filter_magnitude(minimum)` calls each object's inclusive `meets_magnitude()`
+  method and returns a new analysis in the same order. It leaves the original
+  collection unchanged. `to_records()` delegates to each event's `to_dict()`.
+- `statistics()` returns `count`, `max_magnitude` and `median_depth_km`, using
+  Python's standard-library median. Empty data returns `0`, `None`, `None`.
+- `app_view/dashboard.py::show_dashboard()` constructs the analysis after its
+  existing database read/close, then uses the filtered object's statistics for
+  metrics and exports for both existing charts. Empty results still show zero,
+  dashes and no charts; zero-valued measurements remain numbers.
+- `main.py::show_earthquakes()` uses the class for its duplicated filtering and
+  table export. Its selector still calls the selected `Earthquake.summary()`.
+  `Earthquake` describes one event; `EarthquakeAnalysis` answers questions about
+  a collection. This is composition: the analysis holds event objects.
+- Chart definitions, seven-field exports, authentication/session protection,
+  logout, error handling and CRUD's actual database row IDs retain their existing
+  behavior. Database access stays outside the analysis class. No dependencies
+  or interface features were added.
+
+Verification used synthetic objects and disposable databases. Added 11 unit
+tests covering independent input/filtered lists, retained event identity,
+iterators, exact magnitude boundaries, method delegation, independent exports,
+odd/even medians, singleton/zero/negative values, duplicates and empty results.
+The four-event fixture has depths `20, 2, 8, 40`, so its median is explicitly
+checked as **14**; filtering to the three larger magnitudes leaves `2, 8, 40`,
+with median **8**. One added AppTest checks depths `10, 2, 40, 8` display median
+**9**, then verifies magnitude/depth zero display as numbers. Existing Dashboard
+and explorer coverage was retained. An AST comparison confirmed all **154**
+existing test methods and their helper methods retain their executable contents;
+one obsolete comment about pandas calculations was corrected.
+
+Focused checks:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest tests.test_analysis tests.test_earthquake tests.test_streamlit_dashboard tests.test_streamlit_earthquakes -v
+```
+
+Result: **61 passed, 0 failed, 0 errors, 0 skipped**, in **19.038 seconds**, exit 0.
+
+Complete suite after integration:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+Result: **166 passed, 0 failed, 0 errors, 0 skipped**, in **50.865 seconds**, exit 0.
+The verification wrapper propagated each subprocess's real exit code and
+checked that source/tests stayed unchanged during each run. SHA-256 comparisons
+confirmed all **11** real DATA files, including public data, the database, private
+account file, backups and staged candidates, were unchanged during each run and
+from the initial recovered checkpoint. AppTest emitted its existing bare-mode
+`ScriptRunContext` warnings; the suite reported no uncaught application errors.
+Only documentation was updated after the completed suite.
+
+Final review covers the seven scoped files: the new class/test module,
+`main.py`, Dashboard/test updates, README and this log. Changed/new Python files
+passed in-memory compilation and trailing-whitespace checks. Working and staged
+diff whitespace checks passed. The reviewed commit excludes real DATA files,
+private credentials, databases, backups, environments and temporary test logs.
+The commit is kept local for the browser check; no push is part of this task.
+There is no implementation blocker. Browser verification of the imported study
+and this integration remains pending; earlier user-reported browser success was
+on the preceding dataset and is not claimed as verification of this change.

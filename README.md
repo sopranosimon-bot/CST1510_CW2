@@ -43,7 +43,7 @@ Management has automated AppTest coverage. On 6 December 2026, the user reported
 
 Select **Dashboard** after logging in. It reads the current stored earthquake records through `get_earthquakes()` on every run, including saved management changes. Its charts describe this application's stored dataset. Opening the Dashboard or changing its filter does not fetch API data, import CSVs, migrate accounts or write to the database.
 
-The Dashboard's **Minimum magnitude** input defaults to 2.5, changes in steps of 0.1 and uses the inclusive `Earthquake.meets_magnitude()` comparison. A single analysis table, built from the filtered objects' `to_dict()` results, supplies all three metrics and both charts. Total stored record count is shown separately for context.
+The Dashboard's **Minimum magnitude** input defaults to 2.5, changes in steps of 0.1 and uses the inclusive `Earthquake.meets_magnitude()` comparison through `EarthquakeAnalysis.filter_magnitude()`. The filtered analysis supplies all three metrics through `statistics()` and exports the same subset through `to_records()` into a table for both charts. Total stored record count is shown separately for context.
 
 - **Earthquakes shown:** number of filtered records.
 - **Largest magnitude:** maximum magnitude in that subset.
@@ -53,7 +53,7 @@ The Dashboard's **Minimum magnitude** input defaults to 2.5, changes in steps of
 
 Empty datasets and filters with no matches display zero, dashes for unavailable maximum/median values, and no charts. Database/schema/validation failures instead display errors; invalid rows are not silently discarded. The connection closes before calculations and chart rendering. No data or connection is cached in session state.
 
-The user reported that the Dashboard browser checklist worked before the study replacement; this is user-reported manual verification. Automated tests inspect numerical results and serialized chart data/axes through AppTest. **Browser verification of the newly imported study remains pending.**
+The user reported that the Dashboard browser checklist worked before the study replacement; this is user-reported manual verification. Automated tests inspect numerical results and serialized chart data/axes through AppTest. **Browser verification of the imported study and the collection-analysis integration remains pending.**
 
 ## Week 8 — Turkey–Syria earthquake study
 
@@ -119,7 +119,17 @@ Recovery restores the previous dataset using SQLite's backup API and file replac
 
 Legacy accounts persist in `DATA/users.txt`, created on first registration. Only usernames and password hashes are stored. This file is ignored by Git. Unknown usernames and wrong passwords produce the same failure message. The Streamlit application authenticates against the SQLite users table, not directly against this legacy file.
 
-`app_model/` contains database, schema, authentication, session and record helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` uses their `meets_magnitude()`, `to_dict()` and `summary()` methods for the explorer. `app_view/manage.py` uses the separate DataFrame/row_id API and existing mutation helpers for management.
+`app_model/` contains database, schema, authentication, session, record and collection-analysis helpers. `get_earthquakes(conn)` adapts database records into `Earthquake` objects. `main.py` uses `EarthquakeAnalysis` for explorer filtering and export, and each selected event's `summary()` for its description. `app_view/manage.py` uses the separate DataFrame/row_id API and existing mutation helpers for management.
+
+## Object-oriented collection analysis
+
+`Earthquake` in `earthquake.py` represents one event and its seven fields. `EarthquakeAnalysis` in `app_model/analysis.py` represents a collection of those objects. Its constructor copies the supplied iterable into its own `earthquakes` list, retaining the original event objects. Adding or removing list entries does not change the caller's collection; the event objects themselves are shared, not deep-copied.
+
+- `filter_magnitude(minimum)` calls each event's `meets_magnitude()` and returns a new analysis. The threshold is inclusive, event order is preserved and the original collection is unchanged.
+- `to_records()` calls each event's `to_dict()`, producing fresh dictionaries with exactly the seven earthquake fields. It does not export database IDs.
+- `statistics()` returns `count`, `max_magnitude` and `median_depth_km`. It uses Python's standard-library median, including the average of the two middle depths for an even count. Empty collections return `0`, `None` and `None`; the Dashboard displays zero and dashes, while valid zero measurements display as numbers.
+
+`show_dashboard()` in `app_view/dashboard.py` constructs the analysis after reading fresh objects and closing its database connection. It uses the filtered object's statistics for metrics and records for the existing charts. `show_earthquakes()` in `main.py` constructs and filters the same class for its table, then uses the filtered event objects for selection and summaries. Database access and validation stay in the existing helpers and view code; the analysis class has no database, Streamlit or pandas dependency. Authentication, logout and management's real row IDs keep their existing paths.
 
 ## Verification
 
@@ -129,6 +139,8 @@ git check-ignore -v DATA/users.txt
 ```
 
 Tests use temporary files/databases and synthetic accounts; AppTest selects its database through `CST1510_DB_PATH` and restores the environment afterward. They do not use the real account or change the real DATA files. `ASSISTANCE_LOG.md` records actual automated results and distinguishes user-reported browser checks. `CW2_AUDIT.md` is the initial historical audit, not the current feature status.
+
+On 8 December 2026, collection-analysis integration passed **61 focused tests** in **19.038 seconds**, then the complete suite passed **166 tests** in **50.865 seconds**, with zero failures, errors or skips. All 154 existing tests remain, alongside 11 collection tests and one Dashboard fixture test. The small fixtures check inclusive thresholds, independent collections, seven-field exports, odd/even medians, duplicates, empty results and valid zero measurements. Hash comparisons confirmed all 11 real DATA files were unchanged, including the database, public dataset, private account file, backups and candidate files.
 
 ## GitHub
 
