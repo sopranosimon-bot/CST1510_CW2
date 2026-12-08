@@ -1257,3 +1257,25 @@ The commit is kept local for the browser check; no push is part of this task.
 There is no implementation blocker. Browser verification of the imported study
 and this integration remains pending; earlier user-reported browser success was
 on the preceding dataset and is not claimed as verification of this change.
+
+## User-reported study and analysis browser checks - 8 December 2026
+
+The user confirmed the following browser checks after the collection-analysis
+commit `510b31a7f773d78400749a675494b7d446ea0f7e`:
+
+- Explorer at minimum magnitude **4.0** showed **458** records.
+- Selecting an earthquake showed the matching summary.
+- Dashboard at **4.0** showed **458** records, maximum magnitude **7.8** and both
+  charts.
+- Both views handled minimum magnitude **8.0** without errors or stale results.
+- Returning to **4.0** restored **458** records.
+
+These are user-reported manual observations, not browser checks performed or
+observed by the assistant. No median-depth observation or additional browser
+result was supplied or inferred. They replace the pending status for these
+study/analysis checks. The recorded automated result for the source revision
+remains **166 passed, 0 failed, 0 errors, 0 skipped in 50.865 seconds**.
+
+This checkpoint updates only the assistance log. It changes no application code
+or data and does not require a test rerun. The requested independent installation
+verification will use a separate checkout and a new environment.
