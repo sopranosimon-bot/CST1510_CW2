@@ -1279,3 +1279,138 @@ remains **166 passed, 0 failed, 0 errors, 0 skipped in 50.865 seconds**.
 This checkpoint updates only the assistance log. It changes no application code
 or data and does not require a test rerun. The requested independent installation
 verification will use a separate checkout and a new environment.
+
+## Fresh-checkout installation verification - 8 December 2026
+
+The user requested an independent installation check, correction only of
+demonstrated setup problems, documentation and a normal push from the original
+repository. The original working tree was clean at the reported analysis commit
+`510b31a7f773d78400749a675494b7d446ea0f7e`. The browser observations above were
+reviewed and committed first as
+`e25c9a09596b8c4ce04573e03bf875e1486c4260`
+(`Record user-reported study browser verification`).
+
+The exact committed revision tested was
+**`e25c9a09596b8c4ce04573e03bf875e1486c4260`**. It was checked out detached in
+`C:\Users\lildr\AppData\Local\Temp\cst1510-fresh-28nwnouy`.
+The application/test source and requirements at that revision are the same as
+the analysis commit; the intervening change was documentation only. The final
+results documentation is later than the tested revision and does not change
+that executable source or dependency specification.
+
+Isolation and setup:
+
+- Read the README, loader implementation/CLI, project instructions and relevant
+  Streamlit environment/testing guidance. No applicable `AGENTS.md` was found.
+- A local-copy `git clone --no-hardlinks --no-checkout` attempt returned exit
+  128. The subsequent transport-based clone succeeded:
+
+  ```powershell
+  git -c 'safe.directory=C:/Users/lildr/OneDrive/Desktop/CST1510/Week 08 - Pulling Real Data/CST1510_CW2' clone --no-local --no-checkout 'C:\Users\lildr\OneDrive\Desktop\CST1510\Week 08 - Pulling Real Data\CST1510_CW2' 'C:\Users\lildr\AppData\Local\Temp\cst1510-fresh-28nwnouy'
+  git -C 'C:\Users\lildr\AppData\Local\Temp\cst1510-fresh-28nwnouy' checkout --detach e25c9a09596b8c4ce04573e03bf875e1486c4260
+  ```
+
+- Verified that the clone initially contained only the public CSV and manifest
+  under DATA, with no database, `users.txt`, `.venv`, `.env` or Streamlit secrets.
+  No existing environment or private files were copied. No push was made from
+  the temporary clone.
+- A local verification launcher created a child environment with inherited
+  `CST1510_DB_PATH` removed before any database operation. It also removed
+  `PYTHONPATH`, `PYTHONHOME` and `VIRTUAL_ENV`, disabled user site-packages, and
+  confined temporary files, profile/AppData paths and logs to the checkout's
+  ignored `.verification/` folder. pip's external cache/config and version check
+  were disabled. No global Windows environment settings were changed.
+- Before setup, asserted that `database_path().resolve()` was exactly the
+  clone's `DATA/app.db`, inside the checkout and absent. Also verified the fresh
+  interpreter, disabled system/user site-packages, and isolated temp/profile
+  paths. The CSV/manifest passed local provenance/checksum revalidation with
+  catalogue network requests blocked.
+
+The effective commands below were executed from the isolated checkout through
+that launcher, which preserved exit codes and retained logs inside the clone.
+The base interpreter was
+`C:\Users\lildr\AppData\Local\Programs\Python\Python312\python.exe`:
+
+```powershell
+& 'C:\Users\lildr\AppData\Local\Programs\Python\Python312\python.exe' -B -m venv .venv
+.\.venv\Scripts\python.exe -B -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -B -m pip check
+.\.venv\Scripts\python.exe -B load_data.py --help
+.\.venv\Scripts\python.exe -B load_data.py
+```
+
+All returned exit 0. Dependencies were downloaded and installed into the new
+environment; `pip check` reported **No broken requirements found**. The existing
+README already documented the required loader step; no missing required setup
+step or dependency defect was found. Its fresh-checkout sequence is now collected
+in one place, with an explicit check of the database target before initialization.
+
+Versions actually installed: **Python 3.12.10**, **pip 25.0.1**,
+**Streamlit 1.68.0**, **pandas 2.3.3**, **requests 2.34.2**,
+**bcrypt 5.1.0**, **NumPy 2.5.5**, **Altair 6.4.0** and **PyArrow 26.0.1**.
+The existing dependency constraints were left unchanged.
+
+Before initialization, automated AppTest attempts to register and log in both
+reported the expected missing-database setup error, without creating a database
+or account file. The default loader then created the tables and imported
+**458 records**, migrated **0 accounts**, and succeeded with `users.txt` absent.
+Its backup stayed inside the clone. All database records matched the validated
+CSV in row-ID order, the manifest exported count was **458**, SQLite integrity
+was `ok`, and the initial account count was zero. No USGS replacement fetch or
+study-replacement command was run.
+
+Automated smoke verification used one disposable account and one synthetic
+earthquake in the isolated database. All **12 checks passed** in **2.584 seconds**:
+initial dataset/empty account table; logged-out protection; real form registration
+with a bcrypt hash and ordinary role; login and session rerun; Explorer count
+and matching selected summary; Explorer **4.0 → 8.0 → 4.0**; Dashboard metrics and
+both serialized chart datasets; the same Dashboard filter sequence; add to
+**459**; edit the actual newly created row ID; confirmed delete restoring the
+exact **458 original rows and IDs**; and Dashboard refresh/logout protection.
+At magnitude **4.0**, automated metrics were count **458**, maximum **7.8** and
+median depth **10.0 km**. At **8.0**, no stale rows, summaries or charts remained.
+`users.txt` remained absent, and public CSV/manifest bytes were unchanged. These
+are automated observations, separate from the user's browser observations.
+
+A separate localhost-only server check executed:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m streamlit run main.py --server.headless=true --server.address=127.0.0.1 --server.port=59702 --server.enableAgentApi=true
+```
+
+The health endpoint returned `ok`; the running agent API returned a `ready`
+login-page snapshot with no protected content or exception. Its runtime protocol
+was fetched and inspected, the console had no traceback/new warning, and the
+verification process stopped its server afterward. This was not a deployment.
+
+The existing complete suite was run **once** in the new environment:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+Result: **166 passed, 0 failed, 0 errors, 0 skipped in 38.562 seconds**, exit 0.
+All five initialized DATA files in the clone were unchanged by the suite. All
+**11 real DATA files in the original project** also matched their pre-task
+SHA-256 snapshots, including the database, public dataset, private account file,
+backups and candidate files. AppTest emitted its existing bare-mode
+`ScriptRunContext` warning. No application/dependency/test correction was needed,
+so no duplicate complete-suite run was performed.
+
+Only README and this log were updated after verification. They distinguish the
+tested source revision from later documentation-only commits. Outgoing changes
+are reviewed for scope and whitespace; no database, private account, backup,
+secret, environment or temporary verification artifact is included. The user
+authorized a normal push to the existing `origin/main` from the original
+repository, followed by remote SHA verification.
+
+Deployment remains separate work. Official [Community Cloud file-organization
+documentation](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
+states that the platform runs the Streamlit entrypoint. This project does not
+automatically run its loader, and its ignored database is absent from a fresh
+deployment. A future cloud bootstrap must explicitly initialize the database
+from the committed CSV before protected reads, then preserve existing data on
+subsequent runs. No bootstrap was added in this batch. Official [local storage
+guidance](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data)
+also says local-file persistence is not guaranteed; durable storage is needed
+if registered accounts and saved edits must survive loss of those files.

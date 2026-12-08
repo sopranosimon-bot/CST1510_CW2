@@ -11,7 +11,23 @@ Open this project folder in VS Code. With the existing virtual environment and p
 .\.venv\Scripts\python.exe -m streamlit run main.py
 ```
 
-For a fresh checkout, first install Python 3.12 and create `.venv` with that installation's `python.exe -m venv .venv`, then install the requirements above. Private accounts and databases are deliberately not included in Git.
+For a fresh checkout, install Python 3.12 and run the following from the checkout root. `py -3.12` selects that installation on Windows; its full `python.exe` path works too. Private accounts and databases are deliberately not included in Git.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+```
+
+Before initializing a separate checkout, clear any inherited database override in that terminal with `Remove-Item Env:\CST1510_DB_PATH -ErrorAction SilentlyContinue`. This affects the current process, not Windows user/machine environment settings. Confirm the default path belongs to this checkout before running the loader:
+
+```powershell
+.\.venv\Scripts\python.exe -B -c "from pathlib import Path; from app_model.db import database_path; target = database_path().resolve(); assert target == Path('DATA/app.db').resolve(); print(target)"
+.\.venv\Scripts\python.exe -B load_data.py
+.\.venv\Scripts\python.exe -m streamlit run main.py
+```
+
+The default loader imports the committed CSV without contacting USGS. A missing `DATA/users.txt` is supported: setup creates an empty users table, then **Create account** in the application creates the first account. The study download/replacement commands below are for an explicit new catalogue retrieval, not initial setup from the saved study.
 
 ## Explicit local database setup
 
@@ -53,7 +69,7 @@ The Dashboard's **Minimum magnitude** input defaults to 2.5, changes in steps of
 
 Empty datasets and filters with no matches display zero, dashes for unavailable maximum/median values, and no charts. Database/schema/validation failures instead display errors; invalid rows are not silently discarded. The connection closes before calculations and chart rendering. No data or connection is cached in session state.
 
-The user reported that the Dashboard browser checklist worked before the study replacement; this is user-reported manual verification. Automated tests inspect numerical results and serialized chart data/axes through AppTest. **Browser verification of the imported study and the collection-analysis integration remains pending.**
+On 8 December 2026, the user reported that Explorer at **4.0** showed **458** records and a matching selected-event summary; Dashboard at **4.0** showed **458**, maximum magnitude **7.8** and both charts. Both views handled **8.0** without errors or stale results, and returning to **4.0** restored **458**. These are user-reported browser observations, recorded separately from automated AppTest checks in `ASSISTANCE_LOG.md`; the assistant did not observe the browser check.
 
 ## Week 8 — Turkey–Syria earthquake study
 
@@ -141,6 +157,20 @@ git check-ignore -v DATA/users.txt
 Tests use temporary files/databases and synthetic accounts; AppTest selects its database through `CST1510_DB_PATH` and restores the environment afterward. They do not use the real account or change the real DATA files. `ASSISTANCE_LOG.md` records actual automated results and distinguishes user-reported browser checks. `CW2_AUDIT.md` is the initial historical audit, not the current feature status.
 
 On 8 December 2026, collection-analysis integration passed **61 focused tests** in **19.038 seconds**, then the complete suite passed **166 tests** in **50.865 seconds**, with zero failures, errors or skips. All 154 existing tests remain, alongside 11 collection tests and one Dashboard fixture test. The small fixtures check inclusive thresholds, independent collections, seven-field exports, odd/even medians, duplicates, empty results and valid zero measurements. Hash comparisons confirmed all 11 real DATA files were unchanged, including the database, public dataset, private account file, backups and candidate files.
+
+A separate fresh-checkout verification on 8 December tested exact committed revision `e25c9a09596b8c4ce04573e03bf875e1486c4260` in a new virtual environment, with no copied database, private accounts or secrets. Installing the unchanged requirements succeeded and `pip check` reported no broken requirements. The default loader imported **458** records matching the committed CSV/manifest and migrated **0** accounts without `users.txt`.
+
+All **12 automated smoke checks** passed: registration/login and protected access, Explorer/selected summary, Dashboard metrics and both chart payloads, **4.0 → 8.0 → 4.0** in both views, one add/edit/delete cycle restoring the original **458** rows and IDs, and logout. The automated Dashboard median was **10.0 km**. A separate localhost server health/login-page check passed and the server was stopped. The existing complete suite ran **once** in the new environment: **166 passed in 38.562 seconds**, zero failures/errors/skips. All 11 original DATA files remained byte-for-byte unchanged. These results do not constitute a Community Cloud deployment test.
+
+Tested versions: **Python 3.12.10**, pip **25.0.1**, Streamlit **1.68.0**, pandas **2.3.3**, requests **2.34.2**, bcrypt **5.1.0**; principal transitive packages were NumPy **2.5.5**, Altair **6.4.0** and PyArrow **26.0.1**. No application, dependency or test correction was needed. Subsequent changes document the results and collect the existing setup steps above; application/test source and requirements remain identical to the tested revision.
+
+## Community Cloud deployment status
+
+An initially absent database remains a deployment blocker. Community Cloud [runs the selected Streamlit entrypoint from the repository root](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization). It will not automatically run this project's separate `load_data.py` command. `DATA/app.db` is excluded from Git, and `main.py` deliberately does not create databases or tables. The fresh-install preflight confirmed that registration and login report the missing database without creating it.
+
+A future deployment needs an explicit initialization step **inside the cloud runtime, before the application uses the database**, using the default loader and committed CSV. For example, a separately designed deployment entrypoint could initialize a new database once, preserve existing data on later runs, then start the protected application. That bootstrap has not been implemented or deployed in this batch. The `--study` command is not a substitute: it downloads a new snapshot and requires an existing database.
+
+Community Cloud also [does not guarantee persistence of local files](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data). Recreating the initial study from Git would not recover newly registered accounts or saved CRUD edits. A durable storage plan is therefore still needed if those changes must survive loss of the cloud instance's local files. Local Windows setup has been verified; Community Cloud initialization and persistence remain separate work.
 
 ## GitHub
 
